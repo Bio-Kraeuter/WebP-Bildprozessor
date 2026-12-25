@@ -1,137 +1,115 @@
 <!DOCTYPE html>
-<html lang="de">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="styles.css" />
-    <title>RW PhotoCollage Creative Studio</title>
-  </head>
-  <body>
-    <header class="brand">
-      <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
-      <div>
-        <div class="brand-title">RW PhotoCollage</div>
-        <div class="brand-subtitle">CREATIVE STUDIO</div>
-      </div>
-    </header>
-
-    <nav class="tabs" aria-label="Arbeitsbereiche">
-      <button class="tab active" data-tab="bilder">Bilder</button>
-      <button class="tab" data-tab="design">Design</button>
-      <button class="tab" data-tab="hintergrund">Hintergrund</button>
-      <button class="tab" data-tab="dokument">Dokument</button>
-      <button class="tab" data-tab="export">Export</button>
-    </nav>
-
-    <main>
-      <section class="toolbar">
-        <button id="previewButton" class="secondary">Große Vorschau</button>
-        <button id="refreshButton" class="secondary">Vorschau aktualisieren</button>
-      </section>
-
-      <section class="tab-content active" data-content="bilder">
-        <p class="status" id="status">Bereit für die Bildauswahl.</p>
-        <div class="button-row">
-          <button id="selectImages">Bilder auswählen</button>
-          <button id="addImages">Weitere Bilder hinzufügen</button>
-        </div>
-        <div class="button-row">
-          <button id="selectBackground" class="wide">Hintergrundbild einfügen / wechseln</button>
-        </div>
-        <div id="imageList" class="image-list" aria-label="Ausgewählte Bilder"></div>
-        <p class="hint">Bilder mit Ziehen oder den Pfeilen sortieren. Die Reihenfolge wird im Collage-Ergebnis übernommen.</p>
-      </section>
-
-      <section class="tab-content" data-content="design">
-        <h2>Collage-Design</h2>
-        <label class="field">
-          <span>Spalten</span>
-          <input id="columns" type="number" min="1" max="12" value="3" />
-        </label>
-        <label class="field">
-          <span>Abstand zwischen Bildern (px)</span>
-          <input id="gap" type="number" min="0" max="500" value="18" />
-        </label>
-        <label class="field">
-          <span>Rand um die Collage (px)</span>
-          <input id="margin" type="number" min="0" max="1000" value="24" />
-        </label>
-        <label class="field">
-          <span>Ecken abrunden (px)</span>
-          <input id="radius" type="number" min="0" max="300" value="0" />
-        </label>
-      </section>
-
-      <section class="tab-content" data-content="hintergrund">
-        <h2>Hintergrund</h2>
-        <label class="field">
-          <span>Hintergrundfarbe</span>
-          <input id="backgroundColor" type="color" value="#a36a36" />
-        </label>
-        <button id="removeBackground" class="wide">Hintergrundbild entfernen</button>
-        <p id="backgroundName" class="hint">Kein Hintergrundbild ausgewählt.</p>
-      </section>
-
-      <section class="tab-content" data-content="dokument">
-        <h2>Dokumentgröße</h2>
-        <label class="field">
-          <span>Breite (px)</span>
-          <input id="docWidth" type="number" min="100" max="30000" value="2400" />
-        </label>
-        <label class="field">
-          <span>Höhe (px)</span>
-          <input id="docHeight" type="number" min="100" max="30000" value="3000" />
-        </label>
-        <p class="hint">Das Format lässt sich frei über Breite und Höhe in Pixeln festlegen. Die Auflösung (dpi) kannst du nach dem Erstellen in Photoshop ändern.</p>
-      </section>
-
-      <section class="tab-content" data-content="export">
-        <h2>Export</h2>
-        <label class="field">
-          <span>Dateiformat</span>
-          <select id="exportFormat">
-            <option value="jpeg">JPEG</option>
-            <option value="png">PNG</option>
-            <option value="webp">WebP</option>
-            <option value="tiff">TIFF</option>
-            <option value="psd">Photoshop (PSD)</option>
-            <option value="pdf">PDF</option>
-          </select>
-        </label>
-        <label class="field" id="qualityField">
-          <span>Bildqualität (%)</span>
-          <input id="quality" type="number" min="1" max="100" value="90" />
-        </label>
-        <label class="field">
-          <span>Dateiname</span>
-          <input id="exportName" type="text" value="RW-PhotoCollage" maxlength="120" />
-        </label>
-        <label class="field">
-          <span>DPI</span>
-          <input id="exportDpi" type="number" min="1" max="1200" value="300" />
-        </label>
-        <p id="exportPreview" class="hint" aria-live="polite">JPEG · 90 % · 300 DPI</p>
-        <p class="hint">PSD behält getrennte, bearbeitbare Fotoebenen. TIFF, PDF und gerasterte Formate werden als vollständige Collage exportiert.</p>
-      </section>
-
-      <section class="preview-wrap" id="previewWrap">
-        <h2>Vorschau</h2>
-        <div class="canvas-frame"><canvas id="previewCanvas" width="720" height="900"></canvas></div>
-      </section>
-    </main>
-
-    <footer>
-      <div class="button-row">
-        <button id="undoButton" class="secondary" disabled>Rückgängig</button>
-        <button id="redoButton" class="secondary" disabled>Wiederholen</button>
-      </div>
-      <div class="button-row">
-        <button id="createButton" class="primary">Collage mit Fotoebenen erstellen</button>
-        <button id="exportButton" class="primary">Collage exportieren</button>
-      </div>
-      <p id="footerStatus" class="footer-status">Version 1.2.0</p>
-    </footer>
-
-    <script src="main.js"></script>
-  </body>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100vh; background: #1b1b1b; color: #eeeeee; font-size: 14px; }
+  #kopf { padding: 10px 14px; color: #d4af6a; font-size: 18px; font-weight: bold; border-bottom: 1px solid #4a3f2a; }
+  #leiste, .r { display: flex; align-items: center; }
+  #leiste { padding: 4px 8px; }
+  .reiter { flex: 1; margin: 2px; border: 2px solid transparent; }
+  .reiter.aktiv { border-color: #d4af37; color: #d4af37; }
+  #inhalt { flex: 1; min-height: 0; overflow-y: scroll; padding: 8px 14px 30px; }
+  #fuss { padding: 6px 12px; border-top: 1px solid #4a3f2a; text-align: center; }
+  h3 { margin: 14px 0 6px; font-size: 1.2em; }
+  .z { display: flex; align-items: center; margin: 5px 0; }
+  .z label { width: 190px; }
+  .r { margin: 4px 0; }
+  .teil, .breit { flex: 1; margin: 0 2px; }
+  .kurz { width: 55px; margin: 0 4px; }
+  .voll { display: flex; width: 100%; margin: 4px 0; justify-content: center; }
+  #vorschau { width: 100%; }
+  #hilfe, #info { display: none; border: 1px solid #d4af37; padding: 8px; margin-bottom: 8px; }
+  .klein, .klein input, .klein select, .klein button { font-size: 12px; }
+  .gross, .gross input, .gross select, .gross button { font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="kopf">Collage Studio</div>
+<div id="leiste"><button class="reiter" id="reiter-bilder">Bilder</button><button class="reiter" id="reiter-layout">Layout</button><button class="reiter" id="reiter-design">Design</button><button class="reiter" id="reiter-text">Text</button><button class="reiter" id="reiter-export">Export</button></div>
+<div id="inhalt">
+<div id="hilfe">1. Bilder auswählen.<br>2. Unter Layout, Design und Text gestalten.<br>3. Bilder in der Vorschau verschieben oder drehen.<br>4. „Collage erstellen“ öffnet sie in Photoshop, „Collage exportieren“ speichert sie.</div>
+<div id="info">Collage Studio, Version 2.0.2. Fotocollagen mit Layouts, Hintergrund, Rahmen, Text und Export.</div>
+<div id="starthg">
+<button class="voll" id="bHg">Hintergrundbild einfügen</button>
+<button class="voll" id="bHgWeg">Hintergrundbild entfernen</button>
+<div id="hgName">kein Bild</div>
+<div class="z"><label>Deckkraft Bild (%):</label><input id="hgDeck" value="100"></div>
+</div>
+<img id="vorschau">
+<div>Bild drehen (ausgewähltes Bild): <span id="grad">0</span>°</div>
+<input type="range" id="regler" class="voll" min="-180" max="180" value="0">
+<button class="voll" id="bVorschau">Vorschau aktualisieren</button>
+<div id="status"></div>
+<div id="seite-bilder">
+<button class="voll" id="bNeu">Bilder auswählen</button>
+<div>Bild in der Vorschau anklicken zum Auswählen; ziehen zum Verschieben, mit Umschalttaste zum Drehen.</div>
+<button class="voll" id="bPlus">Weitere Bilder hinzufügen</button>
+<div class="r"><button id="bMinusNr">−</button><input id="nummer" class="kurz"><button id="bPlusNr">+</button><button class="teil" id="bHoch">↑</button><button class="teil" id="bRunter">↓</button><button class="teil" id="bWeg">Entfernen</button></div>
+<select id="foto" class="voll"></select>
+<button class="voll" id="bTausch">Ausgewähltes Bild austauschen</button>
+<h3>Individuelle Bildrahmengröße</h3>
+<div>Maße beziehen sich auf den Rahmen. Andere Bilder bleiben unverändert; Überlappungen sind möglich.</div>
+<div class="r"><input type="checkbox" id="sperre" checked><span>Seitenverhältnis sperren</span></div>
+<div>Bildbreite (px)</div><div class="r"><button class="schritt" data-feld="bildB" data-schritt="-10">−</button><input class="breit" id="bildB"><button class="schritt" data-feld="bildB" data-schritt="10">+</button></div>
+<div>Bildhöhe (px)</div><div class="r"><button class="schritt" data-feld="bildH" data-schritt="-10">−</button><input class="breit" id="bildH"><button class="schritt" data-feld="bildH" data-schritt="10">+</button></div>
+<button class="voll" id="bGroesseWeg">Größe wie im Layout</button>
+<h3>Drehen und Position</h3>
+<div class="r"><button class="teil" id="bL90">90° links</button><button class="teil" id="bL5">5° links</button><button class="teil" id="bR5">5° rechts</button><button class="teil" id="bR90">90° rechts</button></div>
+<div class="z"><label>Drehen (Grad):</label><input id="dreh" value="0"></div>
+<div class="z"><label>Verschieben rechts (%):</label><input id="dx" value="0"></div>
+<div class="z"><label>Verschieben unten (%):</label><input id="dy" value="0"></div>
+<div class="r"><button class="teil" id="bVorne">In den Vordergrund</button><button class="teil" id="bHinten">Nach ganz hinten</button></div>
+<button class="voll" id="bReset">Bild zurücksetzen</button>
+</div>
+<div id="seite-layout">
+<div class="z"><label>Anordnung:</label><select id="layout"><option selected>Raster</option><option>Hauptfoto groß</option><option>Verstreut</option></select></div>
+<div class="z"><label>Breite (Pixel):</label><input id="breite" value="3000"></div>
+<div class="z"><label>Höhe (Pixel):</label><input id="hoehe" value="2000"></div>
+<div class="z"><label>Auflösung (dpi):</label><input id="dpi" value="300"></div>
+<div class="z"><label>Spalten (Raster):</label><input id="spalten" value="3"></div>
+<div class="z"><label>Abstand (Pixel):</label><input id="abstand" value="40"></div>
+<button class="voll" id="bMischen">Neu mischen</button>
+</div>
+<div id="seite-design">
+<h3>Hintergrund</h3>
+<div class="z"><label>Design:</label><select id="design"><option selected>Einfarbig</option><option>Streifen</option><option>Karo</option><option>Eigenes Bild</option></select></div>
+<div class="z"><label>Farbe 1:</label><select id="farbe1Vorgabe" data-feld="farbe1" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="farbe1" value="#F4F1EA"></div>
+<div class="z"><label>Farbe 2:</label><select id="farbe2Vorgabe" data-feld="farbe2" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="farbe2" value="#8FA9C4"></div>
+<div class="z"><label>Hintergrundrahmen (px):</label><input id="hgRand" value="0"></div>
+<div class="z"><label>Farbe Hintergrundrahmen:</label><select id="hgRandfarbeVorgabe" data-feld="hgRandfarbe" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="hgRandfarbe" value="#D4AF37"></div>
+<h3>Bildrahmen</h3>
+<div class="z"><label>Stil:</label><select id="stil"><option>Ohne</option><option selected>Einfach</option><option>Polaroid</option></select></div>
+<div class="z"><label>Breite (Pixel):</label><input id="rand" value="25"></div>
+<div class="z"><label>Rahmenfarbe:</label><select id="rahmenfarbeVorgabe" data-feld="rahmenfarbe" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="rahmenfarbe" value="#FFFFFF"></div>
+<div class="z"><label>Schlagschatten:</label><input type="checkbox" id="schatten" checked></div>
+</div>
+<div id="seite-text">
+<div class="z"><label>Text:</label><input id="text" value=""></div>
+<div class="z"><label>Schriftgröße (px):</label><input id="textGroesse" value="120"></div>
+<div class="z"><label>Textfarbe:</label><select id="textfarbeVorgabe" data-feld="textfarbe" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="textfarbe" value="#000000"></div>
+<div class="z"><label>Position waagerecht (%):</label><input id="textX" value="50"></div>
+<div class="z"><label>Position senkrecht (%):</label><input id="textY" value="92"></div>
+</div>
+<div id="seite-export">
+<div class="z"><label>Format:</label><select id="format"><option selected>JPEG</option><option>PNG</option><option>TIFF</option><option>WebP</option><option>PSD</option></select></div>
+<div class="z"><label>Qualität (1-100):</label><input id="qualitaet" value="90"></div>
+<div>Qualität gilt für JPEG und WebP. Zum Speichern unten auf „Collage exportieren“ klicken.</div>
+<div class="z"><label>Menügröße:</label><select id="menue"><option>Klein</option><option selected>Normal</option><option>Groß</option></select></div>
+</div>
+</div>
+<div id="fuss">
+<div class="r"><button class="teil" id="bZurueck">Rückgängig</button><button class="teil" id="bWieder">Wiederholen</button></div>
+<button class="voll" id="bErstellen">Collage erstellen</button>
+<button class="voll" id="bExport">Collage exportieren</button>
+<div class="r"><button class="teil" id="b-hilfe">Kurzanleitung</button><button class="teil" id="b-info">Info</button></div>
+</div>
+<script src="main.js"></script>
+</body>
 </html>

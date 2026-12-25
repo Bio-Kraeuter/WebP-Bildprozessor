@@ -1,585 +1,577 @@
-const { entrypoints } = require("uxp");
-const { app, core } = require("photoshop");
-const { localFileSystem, formats } = require("uxp").storage;
+const { app, core, action, constants } = require("photoshop");
+const uxp = require("uxp");
+const fs = uxp.storage.localFileSystem;
 
-const state = {
-  images: [],
-  backgroundFile: null,
-  backgroundImage: null,
-  draggedIndex: -1,
-  lastCanvas: null,
-  busy: false,
-};
+const $ = (id) => document.getElementById(id);
+const fotos = [];
+let hgBild = null;
+let seed = 1;
+let aktiv = false;
+let nochmal = false;
+let ansicht = null; // Layout der letzten Vorschau
+let zug = null;     // laufendes Ziehen mit der Maus
 
-const elements = {};
-[
-  "status", "footerStatus", "imageList", "previewCanvas", "previewWrap",
-  "columns", "gap", "margin", "radius", "backgroundColor", "backgroundName",
-  "docWidth", "docHeight", "exportFormat", "quality", "exportName", "exportDpi", "exportPreview",
-  "qualityField", "createButton", "exportButton", "undoButton", "redoButton",
-].forEach((id) => { elements[id] = document.getElementById(id); });
-
-entrypoints.setup({
-  panels: {
-    rwPhotoCollage: {
-      show() { renderPreview(); },
-    },
-  },
-});
-
-function setStatus(message, isError = false) {
-  elements.status.textContent = message;
-  elements.footerStatus.textContent = message;
-  elements.footerStatus.style.color = isError ? "#ff9385" : "";
+function zahl(id, standard, min, max) {
+  const n = parseFloat(String($(id).value).replace(",", "."));
+  return Math.max(min, Math.min(max, isNaN(n) ? standard : n));
 }
-
-function safeNumber(input, fallback, min, max) {
-  const number = Number(input.value);
-  if (!Number.isFinite(number)) return fallback;
-  return Math.min(max, Math.max(min, Math.round(number)));
+function wahl(id) { return Math.max(0, $(id).selectedIndex); }
+function rgb(id) {
+  const t = String($(id).value).replace("#", "").trim();
+  const n = /^[0-9a-f]{6}$/i.test(t) ? parseInt(t, 16) : 0xffffff;
+  return { red: (n >> 16) & 255, green: (n >> 8) & 255, blue: n & 255 };
 }
-
-function dimensions() {
-  return {
-    width: safeNumber(elements.docWidth, 2400, 100, 30000),
-    height: safeNumber(elements.docHeight, 3000, 100, 30000),
-  };
+function zufall(i, k) {
+  const x = Math.sin(seed * 97.13 + i * 13.7 + k * 5.3) * 43758.5453;
+  return x - Math.floor(x);
 }
-
-function makeImageElement(file) {
-  return file.read({ format: formats.binary }).then((contents) => new Promise((resolve, reject) => {
-    const extension = file.name.split(".").pop().toLowerCase();
-    const mimeTypes = {
-      jpg: "image/jpeg",
-      jpeg: "image/jpeg",
-      png: "image/png",
-      webp: "image/webp",
-      bmp: "image/bmp",
-      gif: "image/gif",
-    };
-    const mimeType = mimeTypes[extension];
-    if (!mimeType) {
-      reject(new Error(`„${file.name}“ wird für Vorschau und Collage nicht unterstützt. Bitte JPG, PNG, WebP, BMP oder GIF verwenden.`));
-      return;
-    }
-    let bytes;
-    if (contents instanceof ArrayBuffer) {
-      bytes = contents;
-    } else if (ArrayBuffer.isView(contents)) {
-      bytes = contents.buffer.slice(contents.byteOffset, contents.byteOffset + contents.byteLength);
-    } else {
-      reject(new Error(`Die Bilddaten von „${file.name}“ wurden in einem unerwarteten Format zurückgegeben.`));
-      return;
-    }
-    if (!bytes.byteLength) {
-      reject(new Error(`„${file.name}“ ist leer oder konnte nicht gelesen werden.`));
-      return;
-    }
-    const image = new Image();
-    const imageBlob = new Blob([bytes], { type: mimeType });
-    const imageUrl = URL.createObjectURL(imageBlob);
-    image.onload = () => resolve({ image, url: imageUrl });
-    image.onerror = () => {
-      URL.revokeObjectURL(imageUrl);
-      reject(new Error(`„${file.name}“ wurde eingelesen, aber Photoshop kann das Bildformat nicht dekodieren. Bitte als JPG oder PNG speichern und erneut versuchen.`));
-    };
-    image.src = imageUrl;
-  }));
-}
-
-async function addFiles(files, replace = false) {
-  const selected = Array.from(files || []).filter((file) => /\.(jpe?g|png|webp|bmp|gif)$/i.test(file.name));
-  if (!selected.length) {
-    setStatus("Keine unterstützten Bilddateien ausgewählt. Unterstützt werden JPG, PNG, WebP, BMP und GIF.", true);
-    return;
+async function play(befehle) {
+  const antwort = await action.batchPlay(befehle, {});
+  const fehler = antwort.find((eintrag) => eintrag && (
+    eintrag._obj === "error" || (typeof eintrag.result === "number" && eintrag.result !== 0)
+  ));
+  if (fehler) {
+    throw new Error(fehler.message || `Photoshop-Befehl fehlgeschlagen (Code ${fehler.result}).`);
   }
-  const results = await Promise.allSettled(selected.map(async (file) => ({
-    file,
-    ...await makeImageElement(file),
-  })));
-  const loadedImages = results
-    .filter((result) => result.status === "fulfilled")
-    .map((result) => result.value);
-  const failures = results
-    .filter((result) => result.status === "rejected")
-    .map((result) => result.reason && result.reason.message ? result.reason.message : String(result.reason));
+  return antwort;
+}
 
-  if (replace && loadedImages.length) clearImages();
-  state.images.push(...loadedImages);
-  renderImageList();
-  await renderPreview();
+// Zeichenreihenfolge (von hinten nach vorne), unabhängig vom Platz im Layout
+function stapel(liste) {
+  return liste.map((_, i) => i).sort((a, b) => (liste[a].z - liste[b].z) || (a - b));
+}
 
-  if (loadedImages.length) {
-    setStatus(`${loadedImages.length} von ${selected.length} Bild(ern) geladen. Insgesamt: ${state.images.length}.${failures.length ? ` Fehler: ${failures.join(" ")}` : ""}`, failures.length > 0);
+// ---------- Layout ----------
+function raster(n, x0, y0, b, h, spalten, a) {
+  const zeilen = Math.ceil(n / spalten);
+  const zb = (b - a * (spalten - 1)) / spalten;
+  const zh = (h - a * (zeilen - 1)) / zeilen;
+  return Array.from({ length: n }, (_, i) => {
+    const z = Math.floor(i / spalten);
+    const versatz = (spalten - Math.min(spalten, n - z * spalten)) * (zb + a) / 2;
+    return { x: x0 + versatz + (i % spalten) * (zb + a), y: y0 + z * (zh + a), b: zb, h: zh, w: 0 };
+  });
+}
+function plaetze(n, W, H) {
+  if (n <= 0) return [];
+  const a = zahl("abstand", 40, 0, 2000);
+  const art = wahl("layout");
+  const b = W - 2 * a, h = H - 2 * a;
+  if (art === 1 && n > 1) {
+    const haupt = (b - a) * 0.65;
+    return [{ x: a, y: a, b: haupt, h, w: 0 }]
+      .concat(raster(n - 1, 2 * a + haupt, a, b - haupt - a, h, n > 5 ? 2 : 1, a));
+  }
+  const spalten = art === 2 ? Math.ceil(Math.sqrt(n * W / H)) : Math.round(zahl("spalten", 3, 1, 20));
+  const res = raster(n, a, a, b, h, spalten || 1, a);
+  if (art === 2) {
+    res.forEach((p, i) => {
+      p.x += (zufall(i, 2) - 0.5) * p.b * 0.25;
+      p.y += (zufall(i, 3) - 0.5) * p.h * 0.25;
+      p.w = (zufall(i, 4) - 0.5) * 24;
+    });
+  }
+  return res;
+}
+
+// ---------- Zeichnen ----------
+async function oeffneKopie(datei) {
+  const vorher = app.documents.length;
+  const original = await app.open(datei);
+  const warOffen = app.documents.length === vorher;
+  const k = await original.duplicate();
+  if (!warOffen) await original.close(constants.SaveOptions.DONOTSAVECHANGES);
+  app.activeDocument = k;
+  await k.flatten();
+  if (k.mode !== constants.DocumentMode.RGB) await k.changeMode(constants.ChangeMode.RGB);
+  k.bitsPerChannel = constants.BitsPerChannelType.EIGHT;
+  return k;
+}
+async function fuellen(k, b, h) {
+  const f = Math.max(b / k.width, h / k.height);
+  await k.resizeImage(Math.ceil(k.width * f), Math.ceil(k.height * f));
+  await k.resizeCanvas(b, h);
+}
+async function rechteck(x, y, b, h, c) {
+  const px = (v) => ({ _unit: "pixelsUnit", _value: v });
+  const auswahl = [{ _ref: "channel", _property: "selection" }];
+  await play([
+    { _obj: "set", _target: auswahl, to: { _obj: "rectangle",
+      top: px(y), left: px(x), bottom: px(y + h), right: px(x + b) } },
+    { _obj: "fill", using: { _enum: "fillContents", _value: "color" },
+      color: { _obj: "RGBColor", red: c.red, green: c.green, blue: c.blue } },
+    { _obj: "set", _target: auswahl, to: { _enum: "ordinal", _value: "none" } }
+  ]);
+}
+async function rahmenFuellen(k, b, h, rand, unten, c) {
+  const innenH = h - 2 * rand - unten;
+  const teile = [
+    [0, 0, b, rand],
+    [0, rand, rand, innenH],
+    [b - rand, rand, rand, innenH],
+    [0, rand + innenH, b, h - rand - innenH]
+  ];
+  app.activeDocument = k;
+  for (const [x, y, breite, hoehe] of teile) {
+    if (breite > 0 && hoehe > 0) await rechteck(x, y, breite, hoehe, c);
+  }
+}
+async function hintergrund(doc, W, H) {
+  const art = wahl("design");
+  const c2 = rgb("farbe2");
+  await rechteck(0, 0, W, H, rgb("farbe1"));
+  if (art === 1) {
+    const s = W / 24;
+    for (let i = 0; i < 24; i += 2) await rechteck(i * s, 0, s, H, c2);
+  } else if (art === 2) {
+    const s = W / 12;
+    for (let j = 0; j * s < H; j++)
+      for (let i = j % 2; i < 12; i += 2) await rechteck(i * s, j * s, s, s, c2);
+  } else if (art === 3 && hgBild) {
+    const q = await oeffneKopie(hgBild);
+    await fuellen(q, W, H);
+    const hg = await q.layers[0].duplicate(doc);
+    await q.close(constants.SaveOptions.DONOTSAVECHANGES);
+    app.activeDocument = doc;
+    hg.opacity = zahl("hgDeck", 100, 0, 100);
+  }
+}
+async function hintergrundRahmen(W, H, s) {
+  const r = Math.min(Math.round(zahl("hgRand", 0, 0, 2000) * s), Math.floor(Math.min(W, H) / 3));
+  if (r <= 0) return;
+  const c = rgb("hgRandfarbe");
+  await rechteck(0, 0, W, r, c);
+  await rechteck(0, H - r, W, r, c);
+  await rechteck(0, r, r, H - 2 * r, c);
+  await rechteck(W - r, r, r, H - 2 * r, c);
+}
+async function schatten(s) {
+  const px = (v) => ({ _unit: "pixelsUnit", _value: v });
+  await play([{ _obj: "set",
+    _target: [{ _ref: "property", _property: "layerEffects" }, { _ref: "layer", _enum: "ordinal", _value: "targetEnum" }],
+    to: { _obj: "layerEffects", dropShadow: { _obj: "dropShadow", enabled: true,
+      mode: { _enum: "blendMode", _value: "multiply" },
+      color: { _obj: "RGBColor", red: 0, green: 0, blue: 0 },
+      opacity: { _unit: "percentUnit", _value: 45 },
+      useGlobalAngle: false,
+      localLightingAngle: { _unit: "angleUnit", _value: 120 },
+      distance: px(Math.max(1, 20 * s)),
+      chokeMatte: px(0),
+      blur: px(Math.max(1, 40 * s)) } } }]);
+}
+async function zeichneFoto(doc, foto, p, s) {
+  const stil = wahl("stil");
+  const pb = Math.max(4, Math.round((foto.fb || p.b) * s));
+  const ph = Math.max(4, Math.round((foto.fh || p.h) * s));
+  let rand = stil === 0 ? 0 : Math.round(zahl("rand", 25, 0, 1000) * s);
+  rand = Math.min(rand, Math.floor(Math.min(pb, ph) / 5));
+  const unten = stil === 2 ? Math.round(Math.min(pb, ph) * 0.14) : 0;
+
+  const k = await oeffneKopie(foto.datei);
+  await fuellen(k, pb - 2 * rand, ph - 2 * rand - unten);
+  if (rand > 0 || unten > 0) {
+    if (rand > 0) await k.resizeCanvas(pb, ph - unten);
+    if (unten > 0) await k.resizeCanvas(pb, ph, constants.AnchorPosition.TOPCENTER);
+    await rahmenFuellen(k, pb, ph, rand, unten, rgb("rahmenfarbe"));
+  }
+  const ebene = await k.layers[0].duplicate(doc);
+  await k.close(constants.SaveOptions.DONOTSAVECHANGES);
+  app.activeDocument = doc;
+
+  await play([{ _obj: "select", _target: [{ _ref: "layer", _id: ebene.id }] }]);
+  ebene.name = foto.datei.name;
+  const winkel = p.w + foto.dreh;
+  if (winkel !== 0) await ebene.rotate(winkel);
+  const r = ebene.bounds;
+  const mx = (p.x + p.b / 2 + p.b * foto.dx / 100) * s;
+  const my = (p.y + p.h / 2 + p.h * foto.dy / 100) * s;
+  await ebene.translate(mx - (r.left + r.right) / 2, my - (r.top + r.bottom) / 2);
+  if ($("schatten").checked) await schatten(s);
+}
+async function zeichneText(doc, s) {
+  const inhalt = String($("text").value).trim();
+  if (!inhalt) return;
+  const dpi = zahl("dpi", 300, 1, 2400);
+  const ebene = await doc.createTextLayer({
+    name: "Text", contents: inhalt,
+    fontSize: Math.max(1, zahl("textGroesse", 120, 4, 2000) * s * 72 / dpi),
+    position: { x: doc.width / 2, y: doc.height / 2 }
+  });
+  const farbe = new app.SolidColor();
+  Object.assign(farbe.rgb, rgb("textfarbe"));
+  ebene.textItem.characterStyle.color = farbe;
+  const r = ebene.bounds;
+  await ebene.translate(doc.width * zahl("textX", 50, 0, 100) / 100 - (r.left + r.right) / 2,
+    doc.height * zahl("textY", 92, 0, 100) / 100 - (r.top + r.bottom) / 2);
+}
+async function erstelle(vorschau) {
+  const W = Math.round(zahl("breite", 3000, 100, 30000));
+  const H = Math.round(zahl("hoehe", 2000, 100, 30000));
+  const s = vorschau ? Math.min(1, 900 / Math.max(W, H)) : 1;
+  const docWidth = Math.round(W * s);
+  const docHeight = Math.round(H * s);
+  if (docWidth * docHeight > 40000000) {
+    throw new Error("Die Collage ist zu groß. Bitte Breite oder Höhe reduzieren (maximal 40 Megapixel).");
+  }
+  const doc = await app.createDocument({
+    width: docWidth, height: docHeight,
+    resolution: zahl("dpi", 300, 1, 2400), mode: "RGBColorMode", fill: "white"
+  });
+  await hintergrund(doc, docWidth, docHeight);
+  await hintergrundRahmen(docWidth, docHeight, s);
+  const p = plaetze(fotos.length, W, H);
+  for (const i of stapel(fotos)) await zeichneFoto(doc, fotos[i], p[i], s);
+  await zeichneText(doc, s);
+  return doc;
+}
+
+// ---------- Aktionen ----------
+async function modal(aufgabe) {
+  if (aktiv) return;
+  aktiv = true;
+  $("status").textContent = "Bitte warten ...";
+  try {
+    await core.executeAsModal(async () => {
+      const farbe = app.backgroundColor;
+      try { await aufgabe(); } finally { app.backgroundColor = farbe; }
+    }, { commandName: "Collage Studio" });
+    $("status").textContent = "Fertig.";
+  } catch (e) {
+    $("status").textContent = "Fehler: " + e.message;
+  }
+  aktiv = false;
+}
+async function vorschau() {
+  merke();
+  if (aktiv) { nochmal = true; return; }
+  const ordner = await fs.getTemporaryFolder();
+  const datei = await ordner.createFile("vorschau.jpg", { overwrite: true });
+  await modal(async () => {
+    const doc = await erstelle(true);
+    try {
+      await doc.saveAs.jpg(datei, { quality: 9 }, true);
+    } finally {
+      await doc.close(constants.SaveOptions.DONOTSAVECHANGES);
+    }
+    const bytes = new Uint8Array(await datei.read({ format: uxp.storage.formats.binary }));
+    let text = "";
+    const blockGroesse = 0x8000;
+    for (let i = 0; i < bytes.length; i += blockGroesse) {
+      text += String.fromCharCode(...bytes.subarray(i, i + blockGroesse));
+    }
+    $("vorschau").src = "data:image/jpeg;base64," + btoa(text);
+    const W = Math.round(zahl("breite", 3000, 100, 30000));
+    const H = Math.round(zahl("hoehe", 2000, 100, 30000));
+    ansicht = { W, H, fotos: fotos.slice(), p: plaetze(fotos.length, W, H) };
+  });
+  if (nochmal) { nochmal = false; await vorschau(); }
+}
+async function exportiere() {
+  if (!fotos.length) { melde("Bitte zuerst Bilder auswählen."); return; }
+  const art = wahl("format");
+  const endung = ["jpg", "png", "tif", "webp", "psd"][art];
+  const datei = await fs.getFileForSaving("collage." + endung, { types: [endung] });
+  if (!datei) return;
+  const q = Math.round(zahl("qualitaet", 90, 1, 100));
+  await modal(async () => {
+    const doc = await erstelle(false);
+    try {
+      if (art === 0) await doc.saveAs.jpg(datei, { quality: Math.round(q * 12 / 100) }, true);
+      else if (art === 1) await doc.saveAs.png(datei, {}, true);
+      else if (art === 4) await doc.saveAs.psd(datei, {}, true);
+      else {
+        const format = art === 2
+          ? { _obj: "TIFF", byteOrder: { _enum: "platform", _value: "IBMPC" }, LZWCompression: true }
+          : { _obj: "WebPFormat", compression: { _enum: "WebPCompression", _value: "compressionLossy" }, quality: q };
+        await play([{ _obj: "save", as: format,
+          in: { _path: fs.createSessionToken(datei), _kind: "local" }, copy: true }]);
+      }
+    } finally {
+      await doc.close(constants.SaveOptions.DONOTSAVECHANGES);
+    }
+  });
+}
+
+// ---------- Bedienung ----------
+const TYPEN = ["jpg", "jpeg", "png", "tif", "tiff", "psd", "webp"];
+const MERKFELDER = ["layout", "breite", "hoehe", "dpi", "spalten", "abstand", "design", "farbe1", "farbe2",
+  "hgDeck", "hgRand", "hgRandfarbe", "stil", "rand", "rahmenfarbe", "schatten",
+  "text", "textGroesse", "textfarbe", "textX", "textY"];
+const AUSWAHL = ["layout", "design", "stil"];
+let naechsteId = 1;
+const verlauf = [];
+let stelle = -1;
+
+function melde(text) { $("status").textContent = text; }
+function aktuell() { return fotos[wahl("foto")]; }
+function neuesFoto(datei) {
+  return { id: naechsteId++, datei, dreh: 0, fb: 0, fh: 0, dx: 0, dy: 0, z: 0 };
+}
+
+// ---------- Rückgängig / Wiederholen ----------
+function zustand() {
+  const felder = {};
+  for (const id of MERKFELDER) {
+    felder[id] = id === "schatten" ? $(id).checked : AUSWAHL.includes(id) ? wahl(id) : $(id).value;
+  }
+  const bilder = fotos.map((f) => Object.assign({}, f));
+  const schluessel = JSON.stringify([felder, seed, hgBild && hgBild.nativePath,
+    bilder.map((f) => Object.assign({}, f, { datei: f.datei.nativePath }))]);
+  return { felder, bilder, hgBild, seed, schluessel };
+}
+function merke() {
+  const z = zustand();
+  if (stelle >= 0 && verlauf[stelle].schluessel === z.schluessel) return;
+  verlauf.splice(stelle + 1);
+  verlauf.push(z);
+  if (verlauf.length > 50) verlauf.shift();
+  stelle = verlauf.length - 1;
+}
+function springe(richtung) {
+  const z = verlauf[stelle + richtung];
+  if (aktiv || !z) return;
+  stelle += richtung;
+  for (const id of MERKFELDER) {
+    if (id === "schatten") $(id).checked = z.felder[id];
+    else if (AUSWAHL.includes(id)) $(id).selectedIndex = z.felder[id];
+    else $(id).value = z.felder[id];
+  }
+  fotos.splice(0, fotos.length, ...z.bilder.map((f) => Object.assign({}, f)));
+  hgBild = z.hgBild;
+  seed = z.seed;
+  $("hgName").textContent = hgBild ? hgBild.name : "kein Bild";
+  zeigeListe(wahl("foto"));
+  vorschau();
+}
+
+// ---------- Bilderliste ----------
+function rahmenGroesse() {
+  const i = wahl("foto"), f = fotos[i];
+  if (!f) return { b: 0, h: 0 };
+  const p = plaetze(fotos.length, Math.round(zahl("breite", 3000, 100, 30000)),
+    Math.round(zahl("hoehe", 2000, 100, 30000)))[i];
+  return { b: Math.round(f.fb || p.b), h: Math.round(f.fh || p.h) };
+}
+function zeigeFoto() {
+  const f = aktuell();
+  $("nummer").value = f ? String(wahl("foto") + 1) : "";
+  if (!f) return;
+  for (const feld of ["dreh", "dx", "dy"]) $(feld).value = String(f[feld]);
+  $("regler").value = f.dreh;
+  $("grad").textContent = String(f.dreh);
+  const g = rahmenGroesse();
+  $("bildB").value = String(g.b);
+  $("bildH").value = String(g.h);
+}
+function zeigeListe(index) {
+  const liste = $("foto");
+  liste.innerHTML = "";
+  fotos.forEach((f, i) => {
+    const o = document.createElement("option");
+    o.textContent = (i + 1) + ". " + f.datei.name;
+    liste.appendChild(o);
+  });
+  if (fotos.length) liste.selectedIndex = Math.max(0, Math.min(index, fotos.length - 1));
+  zeigeFoto();
+}
+function waehle(i) {
+  if (!fotos.length) return;
+  $("foto").selectedIndex = Math.max(0, Math.min(i, fotos.length - 1));
+  zeigeFoto();
+}
+function tausche(richtung) {
+  const i = wahl("foto"), j = i + richtung;
+  if (!fotos[i] || !fotos[j]) return;
+  [fotos[i], fotos[j]] = [fotos[j], fotos[i]];
+  zeigeListe(j);
+  vorschau();
+}
+function aendere(aenderung) {
+  const f = aktuell();
+  if (!f) return;
+  aenderung(f);
+  zeigeFoto();
+  vorschau();
+}
+function setzeGroesse(feld) {
+  aendere((f) => {
+    const alt = rahmenGroesse();
+    let b = zahl("bildB", alt.b, 20, 30000), h = zahl("bildH", alt.h, 20, 30000);
+    if ($("sperre").checked && alt.b && alt.h) {
+      if (feld === "bildB") h = b * alt.h / alt.b;
+      else b = h * alt.b / alt.h;
+    }
+    f.fb = Math.round(b);
+    f.fh = Math.round(h);
+  });
+}
+async function waehleBilder(anhaengen) {
+  const neu = await fs.getFileForOpening({ allowMultiple: true, types: TYPEN });
+  if (!neu || !neu.length) return;
+  if (!anhaengen) fotos.splice(0);
+  const erstes = fotos.length;
+  for (const datei of neu) fotos.push(neuesFoto(datei));
+  zeigeListe(erstes);
+  vorschau();
+}
+function klick(id, funktion) { $(id).addEventListener("click", funktion); }
+
+klick("bNeu", () => waehleBilder(false));
+klick("bPlus", () => waehleBilder(true));
+klick("bMinusNr", () => waehle(wahl("foto") - 1));
+klick("bPlusNr", () => waehle(wahl("foto") + 1));
+klick("bHoch", () => tausche(-1));
+klick("bRunter", () => tausche(1));
+klick("bWeg", () => {
+  if (!fotos.length) return;
+  const i = wahl("foto");
+  fotos.splice(i, 1);
+  zeigeListe(i);
+  vorschau();
+});
+klick("bTausch", async () => {
+  const f = aktuell();
+  if (!f) return;
+  const datei = await fs.getFileForOpening({ types: TYPEN });
+  if (!datei) return;
+  f.datei = datei;
+  zeigeListe(wahl("foto"));
+  vorschau();
+});
+$("foto").addEventListener("change", zeigeFoto);
+$("nummer").addEventListener("change", () => waehle(zahl("nummer", 1, 1, 9999) - 1));
+
+for (const feld of ["bildB", "bildH"]) $(feld).addEventListener("change", () => setzeGroesse(feld));
+// +/- Knöpfe an den Zahlenfeldern
+for (const knopf of document.querySelectorAll(".schritt")) {
+  knopf.addEventListener("click", () => {
+    const feld = knopf.getAttribute("data-feld");
+    $(feld).value = String(zahl(feld, 0, 0, 30000) + Number(knopf.getAttribute("data-schritt")));
+    setzeGroesse(feld);
+  });
+}
+klick("bGroesseWeg", () => aendere((f) => { f.fb = 0; f.fh = 0; }));
+
+for (const feld of ["dreh", "dx", "dy"]) {
+  $(feld).addEventListener("change", () => aendere((f) => { f[feld] = zahl(feld, 0, -1000, 1000); }));
+}
+for (const [knopf, grad] of [["bL90", -90], ["bL5", -5], ["bR5", 5], ["bR90", 90]]) {
+  klick(knopf, () => aendere((f) => { f.dreh = (f.dreh + grad) % 360; }));
+}
+klick("bReset", () => aendere((f) => Object.assign(f, { dreh: 0, fb: 0, fh: 0, dx: 0, dy: 0 })));
+$("regler").addEventListener("input", () => { $("dreh").value = String($("regler").value); $("grad").textContent = String($("regler").value); });
+$("regler").addEventListener("change", () => aendere((f) => { f.dreh = Number($("regler").value); }));
+klick("bVorne", () => aendere((f) => { f.z = Math.max(...fotos.map((x) => x.z)) + 1; }));
+klick("bHinten", () => aendere((f) => { f.z = Math.min(...fotos.map((x) => x.z)) - 1; }));
+
+// Verschieben und Drehen mit der Maus in der Vorschau
+function punkt(e) {
+  const r = $("vorschau").getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * ansicht.W, y: (e.clientY - r.top) / r.height * ansicht.H };
+}
+$("vorschau").addEventListener("mousedown", (e) => {
+  if (aktiv || !ansicht) return;
+  const m = punkt(e);
+  for (const i of stapel(ansicht.fotos).reverse()) {
+    const f = ansicht.fotos[i], p = ansicht.p[i];
+    const x = p.x + p.b / 2 + p.b * f.dx / 100;
+    const y = p.y + p.h / 2 + p.h * f.dy / 100;
+    if (Math.abs(m.x - x) <= (f.fb || p.b) / 2 && Math.abs(m.y - y) <= (f.fh || p.h) / 2) {
+      zug = { foto: f, platz: p, start: m, drehen: e.shiftKey };
+      waehle(fotos.indexOf(f));
+      return;
+    }
+  }
+});
+document.addEventListener("mouseup", (e) => {
+  if (!zug) return;
+  const { foto, platz, start, drehen } = zug;
+  zug = null;
+  const m = punkt(e);
+  if (Math.abs(m.x - start.x) + Math.abs(m.y - start.y) < ansicht.W / 200) return;
+  if (drehen) {
+    const mx = platz.x + platz.b / 2 + platz.b * foto.dx / 100;
+    const my = platz.y + platz.h / 2 + platz.h * foto.dy / 100;
+    const winkel = (Math.atan2(m.y - my, m.x - mx) - Math.atan2(start.y - my, start.x - mx)) * 180 / Math.PI;
+    foto.dreh = Math.round((foto.dreh + winkel + 540) % 360 - 180);
   } else {
-    setStatus(`Keines der ${selected.length} ausgewählten Bilder ließ sich laden. ${failures.join(" ") || "Bitte JPG- oder PNG-Dateien auswählen."}`, true);
+    foto.dx = Math.round(foto.dx + (m.x - start.x) / platz.b * 100);
+    foto.dy = Math.round(foto.dy + (m.y - start.y) / platz.h * 100);
   }
-}
-
-function clearImages() {
-  state.images.forEach(({ url }) => URL.revokeObjectURL(url));
-  state.images = [];
-}
-
-function renderImageList() {
-  elements.imageList.replaceChildren();
-  state.images.forEach((item, index) => {
-    const row = document.createElement("div");
-    row.className = "image-row";
-    row.draggable = true;
-    row.dataset.index = String(index);
-    row.addEventListener("dragstart", (event) => {
-      state.draggedIndex = index;
-      row.classList.add("dragging");
-      event.dataTransfer.effectAllowed = "move";
-    });
-    row.addEventListener("dragend", () => {
-      state.draggedIndex = -1;
-      row.classList.remove("dragging");
-      elements.imageList.querySelectorAll(".drag-over").forEach((node) => node.classList.remove("drag-over"));
-    });
-    row.addEventListener("dragover", (event) => {
-      event.preventDefault();
-      row.classList.add("drag-over");
-    });
-    row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
-    row.addEventListener("drop", async (event) => {
-      event.preventDefault();
-      row.classList.remove("drag-over");
-      moveImage(state.draggedIndex, index);
-    });
-
-    const thumbnail = document.createElement("img");
-    thumbnail.src = item.url;
-    thumbnail.alt = "";
-    const name = document.createElement("span");
-    name.className = "image-name";
-    name.textContent = `${index + 1}. ${item.file.name}`;
-    name.title = item.file.name;
-    const actions = document.createElement("div");
-    actions.className = "image-actions";
-    const up = makeActionButton("↑", `Bild ${index + 1} nach oben`, () => moveImage(index, index - 1));
-    up.disabled = index === 0;
-    const down = makeActionButton("↓", `Bild ${index + 1} nach unten`, () => moveImage(index, index + 1));
-    down.disabled = index === state.images.length - 1;
-    const remove = makeActionButton("×", `Bild ${index + 1} entfernen`, () => removeImage(index));
-    remove.classList.add("remove-image");
-    actions.append(up, down, remove);
-    row.append(thumbnail, name, actions);
-    elements.imageList.append(row);
-  });
-}
-
-function makeActionButton(text, label, handler) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = text;
-  button.setAttribute("aria-label", label);
-  button.addEventListener("click", handler);
-  return button;
-}
-
-async function moveImage(from, to) {
-  if (from < 0 || to < 0 || from >= state.images.length || to >= state.images.length || from === to) return;
-  const [image] = state.images.splice(from, 1);
-  state.images.splice(to, 0, image);
-  renderImageList();
-  await renderPreview();
-  setStatus("Bildreihenfolge aktualisiert.");
-}
-
-async function removeImage(index) {
-  const [image] = state.images.splice(index, 1);
-  if (image) URL.revokeObjectURL(image.url);
-  renderImageList();
-  await renderPreview();
-  setStatus("Bild entfernt.");
-}
-
-function roundedRectPath(context, x, y, width, height, radius) {
-  const r = Math.min(radius, width / 2, height / 2);
-  context.beginPath();
-  context.moveTo(x + r, y);
-  context.arcTo(x + width, y, x + width, y + height, r);
-  context.arcTo(x + width, y + height, x, y + height, r);
-  context.arcTo(x, y + height, x, y, r);
-  context.arcTo(x, y, x + width, y, r);
-  context.closePath();
-}
-
-function drawCover(context, image, x, y, width, height, radius) {
-  const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-  const sourceWidth = width / scale;
-  const sourceHeight = height / scale;
-  const sourceX = (image.naturalWidth - sourceWidth) / 2;
-  const sourceY = (image.naturalHeight - sourceHeight) / 2;
-  context.save();
-  roundedRectPath(context, x, y, width, height, radius);
-  context.clip();
-  context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
-  context.restore();
-}
-
-async function renderPreview() {
-  const canvas = elements.previewCanvas;
-  const context = canvas.getContext("2d");
-  const { width, height } = dimensions();
-  const previewScale = Math.min(720 / width, 900 / height, 1);
-  canvas.width = Math.max(1, Math.round(width * previewScale));
-  canvas.height = Math.max(1, Math.round(height * previewScale));
-  const scaleX = canvas.width / width;
-  const margin = safeNumber(elements.margin, 24, 0, 1000) * scaleX;
-  const gap = safeNumber(elements.gap, 18, 0, 500) * scaleX;
-  const columns = safeNumber(elements.columns, 3, 1, 12);
-  const radius = safeNumber(elements.radius, 0, 0, 300) * scaleX;
-
-  context.fillStyle = elements.backgroundColor.value;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  if (state.backgroundImage) {
-    const image = state.backgroundImage;
-    const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
-    const sw = canvas.width / scale;
-    const sh = canvas.height / scale;
-    context.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
-  }
-
-  if (!state.images.length) {
-    context.fillStyle = "#ffffff";
-    context.font = "16px Arial";
-    context.textAlign = "center";
-    context.fillText("Bilder auswählen, um die Collage vorzuschauen", canvas.width / 2, canvas.height / 2);
-    state.lastCanvas = canvas;
-    return;
-  }
-
-  const rows = Math.ceil(state.images.length / columns);
-  const cellWidth = (canvas.width - 2 * margin - (columns - 1) * gap) / columns;
-  const cellHeight = (canvas.height - 2 * margin - (rows - 1) * gap) / rows;
-  state.images.forEach(({ image }, index) => {
-    const x = margin + (index % columns) * (cellWidth + gap);
-    const y = margin + Math.floor(index / columns) * (cellHeight + gap);
-    drawCover(context, image, x, y, cellWidth, cellHeight, radius);
-  });
-  state.lastCanvas = canvas;
-}
-
-async function chooseImages(replace) {
-  setStatus("Bitte im geöffneten Dialog ein oder mehrere Bilder auswählen.");
-  try {
-    const files = await localFileSystem.getFileForOpening({
-      allowMultiple: true,
-      types: ["jpg", "jpeg", "png", "webp", "bmp", "gif"],
-    });
-    if (!files || (Array.isArray(files) && files.length === 0)) {
-      setStatus("Bildauswahl abgebrochen.");
-      return;
-    }
-    setStatus("Bilder werden eingelesen und für die Vorschau vorbereitet …");
-    await addFiles(Array.isArray(files) ? files : [files], replace);
-  } catch (error) {
-    setStatus(`Bildauswahl fehlgeschlagen: ${error.message}`, true);
-  }
-}
-
-async function chooseBackground() {
-  setStatus("Bitte im geöffneten Dialog ein Hintergrundbild auswählen.");
-  try {
-    const file = await localFileSystem.getFileForOpening({
-      allowMultiple: false,
-      types: ["jpg", "jpeg", "png", "webp", "bmp", "gif"],
-    });
-    if (!file) {
-      setStatus("Hintergrundbildauswahl abgebrochen.");
-      return;
-    }
-    setStatus("Hintergrundbild wird eingelesen …");
-    const loaded = await makeImageElement(file);
-    if (state.backgroundUrl) URL.revokeObjectURL(state.backgroundUrl);
-    state.backgroundFile = file;
-    state.backgroundImage = loaded.image;
-    state.backgroundUrl = loaded.url;
-    elements.backgroundName.textContent = file.name;
-    await renderPreview();
-    setStatus("Hintergrundbild geladen.");
-  } catch (error) {
-    setStatus(`Hintergrundbild konnte nicht geladen werden: ${error.message}`, true);
-  }
-}
-
-function canvasBytes(canvas, type, quality = 1) {
-  const dataUrl = canvas.toDataURL(type, quality);
-  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-function sanitizeExportName(name) {
-  return String(name || "")
-    .trim()
-    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "-")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^[.-]+|[.-]+$/g, "")
-    .slice(0, 120);
-}
-
-function updateExportPreview() {
-  const formatNames = {
-    jpeg: "JPEG",
-    png: "PNG",
-    webp: "WebP",
-    tiff: "TIFF",
-    psd: "PSD",
-    pdf: "PDF",
-  };
-  const format = elements.exportFormat.value;
-  const quality = safeNumber(elements.quality, 90, 1, 100);
-  const dpi = safeNumber(elements.exportDpi, 300, 1, 1200);
-  elements.qualityField.style.display = format === "jpeg" || format === "webp" || format === "pdf" ? "grid" : "none";
-  elements.exportPreview.textContent = `${formatNames[format] || format.toUpperCase()} · ${format === "png" || format === "tiff" || format === "psd" ? "verlustfrei" : `${quality} %`} · ${dpi} DPI`;
-}
-
-function createOutputCanvas(imageIndex = null) {
-  const { width, height } = dimensions();
-  if (width * height > 40000000) {
-    throw new Error("Die Collage ist zu groß zum sicheren Erstellen. Bitte Breite oder Höhe reduzieren (maximal 40 Megapixel).");
-  }
-
-  const output = document.createElement("canvas");
-  output.width = width;
-  output.height = height;
-  const context = output.getContext("2d");
-  const margin = safeNumber(elements.margin, 24, 0, 1000);
-  const gap = safeNumber(elements.gap, 18, 0, 500);
-  const columns = safeNumber(elements.columns, 3, 1, 12);
-  const radius = safeNumber(elements.radius, 0, 0, 300);
-
-  if (imageIndex === null) {
-    context.fillStyle = elements.backgroundColor.value;
-    context.fillRect(0, 0, width, height);
-    if (state.backgroundImage) {
-      const image = state.backgroundImage;
-      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-      const sw = width / scale;
-      const sh = height / scale;
-      context.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight - sh) / 2, sw, sh, 0, 0, width, height);
-    }
-  }
-
-  const rows = Math.ceil(state.images.length / columns);
-  const cellWidth = (width - 2 * margin - (columns - 1) * gap) / columns;
-  const cellHeight = (height - 2 * margin - (rows - 1) * gap) / rows;
-  if (cellWidth <= 0 || cellHeight <= 0) {
-    throw new Error("Die Dokumentgröße ist zu klein für die gewählten Ränder und Abstände.");
-  }
-
-  state.images.forEach(({ image }, index) => {
-    if (imageIndex !== null && index !== imageIndex) return;
-    const x = margin + (index % columns) * (cellWidth + gap);
-    const y = margin + Math.floor(index / columns) * (cellHeight + gap);
-    drawCover(context, image, x, y, cellWidth, cellHeight, radius);
-  });
-  return output;
-}
-
-async function writeCanvasFile(file, canvas, type = "image/png", quality = 1) {
-  const bytes = canvasBytes(canvas, type, quality);
-  await file.write(bytes.buffer, { format: formats.binary });
-}
-
-async function buildLayeredDocument(baseFile, layerFile, psdFile = null) {
-  await core.executeAsModal(async () => {
-    const targetDocument = await app.open(baseFile);
-    const dpi = safeNumber(elements.exportDpi, 300, 1, 1200);
-    if (typeof targetDocument.resizeImage === "function") {
-      const { width, height } = dimensions();
-      await targetDocument.resizeImage(width, height, dpi);
-    }
-    if (targetDocument.activeLayers.length) {
-      targetDocument.activeLayers[0].name = "Hintergrund";
-    }
-
-    for (let index = state.images.length - 1; index >= 0; index -= 1) {
-      const item = state.images[index];
-      const photoCanvas = createOutputCanvas(index);
-      await writeCanvasFile(layerFile, photoCanvas);
-      photoCanvas.width = 1;
-      photoCanvas.height = 1;
-
-      let sourceDocument;
-      try {
-        sourceDocument = await app.open(layerFile);
-        const sourceLayer = sourceDocument.activeLayers[0];
-        if (!sourceLayer) throw new Error(`Photoshop konnte „${item.file.name}“ nicht als Ebene laden.`);
-        const collageLayer = await sourceLayer.duplicate(targetDocument);
-        collageLayer.name = `${String(index + 1).padStart(2, "0")} - ${item.file.name.replace(/\.[^.]+$/, "").slice(0, 80)}`;
-      } finally {
-        if (sourceDocument) await sourceDocument.closeWithoutSaving();
-      }
-    }
-
-    if (psdFile) {
-      await targetDocument.saveAs.psd(psdFile, {}, true);
-    }
-  }, { commandName: psdFile ? "Collage mit Fotoebenen erstellen" : "Collage in Photoshop erstellen" });
-}
-
-async function createInPhotoshop() {
-  if (state.busy) return;
-  state.busy = true;
-  updateBusyState();
-  try {
-    if (!state.images.length) throw new Error("Wähle zuerst mindestens ein Bild aus.");
-    const tempFolder = await localFileSystem.getTemporaryFolder();
-    const baseFile = await tempFolder.createFile("RW-PhotoCollage-background.png", { overwrite: true });
-    const layerFile = await tempFolder.createFile("RW-PhotoCollage-layer.png", { overwrite: true });
-    await writeCanvasFile(baseFile, createOutputCanvas());
-    await buildLayeredDocument(baseFile, layerFile);
-    setStatus(`Collage mit ${state.images.length} separaten Fotoebenen in Photoshop erstellt.`);
-  } catch (error) {
-    setStatus(`Photoshop konnte die Collage nicht öffnen: ${error.message}`, true);
-  } finally {
-    state.busy = false;
-    updateBusyState();
-  }
-}
-
-async function exportCollage() {
-  if (state.busy) return;
-  state.busy = true;
-  updateBusyState();
-  try {
-    const format = elements.exportFormat.value;
-    const name = sanitizeExportName(elements.exportName.value);
-    if (!name) throw new Error("Bitte einen Dateinamen eingeben.");
-
-    if (format === "psd") {
-      if (!state.images.length) throw new Error("Wähle zuerst mindestens ein Bild aus.");
-      const psdFile = await localFileSystem.getFileForSaving(`${name}.psd`);
-      if (!psdFile) {
-        setStatus("PSD-Export abgebrochen.");
-        return;
-      }
-      const tempFolder = await localFileSystem.getTemporaryFolder();
-      const baseFile = await tempFolder.createFile("RW-PhotoCollage-background.png", { overwrite: true });
-      const layerFile = await tempFolder.createFile("RW-PhotoCollage-layer.png", { overwrite: true });
-      await writeCanvasFile(baseFile, createOutputCanvas());
-      await buildLayeredDocument(baseFile, layerFile, psdFile);
-      setStatus(`PSD gespeichert: ${state.images.length} Fotoebenen plus Hintergrund.`);
-      return;
-    }
-
-    if (!state.images.length) throw new Error("Wähle zuerst mindestens ein Bild aus.");
-    const extension = format === "jpeg" ? "jpg" : format;
-    const file = await localFileSystem.getFileForSaving(`${name}.${extension}`);
-    if (!file) {
-      setStatus("Export abgebrochen.");
-      return;
-    }
-
-    if (format === "png" || format === "jpeg" || format === "webp") {
-      const mime = format === "jpeg" ? "image/jpeg" : format === "webp" ? "image/webp" : "image/png";
-      await writeCanvasFile(file, createOutputCanvas(), mime, safeNumber(elements.quality, 90, 1, 100) / 100);
-      setStatus(`Collage als ${format.toUpperCase()} exportiert.`);
-      return;
-    }
-
-    if (format === "tiff" || format === "pdf") {
-      const tempFolder = await localFileSystem.getTemporaryFolder();
-      const imageFile = await tempFolder.createFile(`${name}-flat.png`, { overwrite: true });
-      await writeCanvasFile(imageFile, createOutputCanvas());
-      await core.executeAsModal(async () => {
-        const document = await app.open(imageFile);
-        const dpi = safeNumber(elements.exportDpi, 300, 1, 1200);
-        if (typeof document.resizeImage === "function") {
-          const { width, height } = dimensions();
-          await document.resizeImage(width, height, dpi);
-        }
-        if (format === "tiff") {
-          if (typeof document.saveAs.tiff !== "function") {
-            throw new Error("TIFF-Export wird von dieser Photoshop-UXP-Version nicht unterstützt.");
-          }
-          await document.saveAs.tiff(file, {
-            byteOrder: "IBM",
-            imageCompression: "none",
-            embedColorProfile: true,
-            layers: false,
-          }, true);
-        } else {
-          if (typeof document.saveAs.pdf !== "function") {
-            throw new Error("PDF-Export wird von dieser Photoshop-UXP-Version nicht unterstützt.");
-          }
-          await document.saveAs.pdf(file, {
-            encoding: "jpeg",
-            quality: safeNumber(elements.quality, 90, 1, 100) / 100,
-          }, true);
-        }
-        await document.closeWithoutSaving();
-      }, { commandName: `Collage als ${format.toUpperCase()} exportieren` });
-      setStatus(`Collage als ${format.toUpperCase()} exportiert.`);
-      return;
-    }
-
-    throw new Error(`Nicht unterstütztes Exportformat: ${format}`);
-  } catch (error) {
-    setStatus(`Export fehlgeschlagen: ${error.message}`, true);
-  } finally {
-    state.busy = false;
-    updateBusyState();
-  }
-}
-
-function updateBusyState() {
-  elements.createButton.disabled = state.busy;
-  elements.exportButton.disabled = state.busy;
-}
-
-function setupEvents() {
-  document.querySelectorAll(".tab").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((node) => node.classList.toggle("active", node === tab));
-      document.querySelectorAll(".tab-content").forEach((panel) => panel.classList.toggle("active", panel.dataset.content === tab.dataset.tab));
-    });
-  });
-  document.getElementById("selectImages").addEventListener("click", () => chooseImages(true));
-  document.getElementById("addImages").addEventListener("click", () => chooseImages(false));
-  document.getElementById("selectBackground").addEventListener("click", chooseBackground);
-  document.getElementById("removeBackground").addEventListener("click", async () => {
-    if (state.backgroundUrl) URL.revokeObjectURL(state.backgroundUrl);
-    state.backgroundFile = null;
-    state.backgroundImage = null;
-    state.backgroundUrl = null;
-    elements.backgroundName.textContent = "Kein Hintergrundbild ausgewählt.";
-    await renderPreview();
-  });
-  document.getElementById("previewButton").addEventListener("click", () => {
-    elements.previewWrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    renderPreview();
-  });
-  document.getElementById("refreshButton").addEventListener("click", renderPreview);
-  document.getElementById("createButton").addEventListener("click", createInPhotoshop);
-  document.getElementById("exportButton").addEventListener("click", exportCollage);
-  elements.exportFormat.addEventListener("change", () => {
-    updateExportPreview();
-  });
-  elements.quality.addEventListener("input", updateExportPreview);
-  elements.exportDpi.addEventListener("input", updateExportPreview);
-  elements.exportName.addEventListener("input", () => {
-    const cleaned = sanitizeExportName(elements.exportName.value);
-    if (elements.exportName.value !== cleaned) elements.exportName.value = cleaned;
-  });
-  document.querySelectorAll("input").forEach((input) => {
-    input.addEventListener("change", renderPreview);
-  });
-}
-
-setupEvents();
-updateExportPreview();
-window.addEventListener("unhandledrejection", (event) => {
-  const reason = event.reason;
-  const message = reason && reason.message ? reason.message : String(reason || "Unbekannter Fehler");
-  setStatus(`Unerwarteter Fehler beim Laden: ${message}`, true);
+  zeigeFoto();
+  vorschau();
 });
-renderPreview();
+
+// Hintergrund
+klick("bHg", async () => {
+  const datei = await fs.getFileForOpening({ types: TYPEN });
+  if (!datei) return;
+  hgBild = datei;
+  $("hgName").textContent = datei.name;
+  $("design").selectedIndex = 3;
+  vorschau();
+});
+klick("bHgWeg", () => {
+  hgBild = null;
+  $("hgName").textContent = "kein Bild";
+  $("design").selectedIndex = 0;
+  vorschau();
+});
+
+// Einstellungen übernehmen, sobald sie geändert werden
+for (const id of MERKFELDER) $(id).addEventListener("change", vorschau);
+klick("bMischen", () => { seed++; vorschau(); });
+klick("bVorschau", vorschau);
+klick("bZurueck", () => springe(-1));
+klick("bWieder", () => springe(1));
+klick("bErstellen", () => {
+  if (!fotos.length) { melde("Bitte zuerst Bilder auswählen."); return; }
+  modal(() => erstelle(false));
+});
+klick("bExport", exportiere);
+
+// Reiter und Hilfetexte
+const REITER = ["bilder", "layout", "design", "text", "export"];
+function zeigeReiter(name) {
+  for (const r of REITER) {
+    $("seite-" + r).style.display = r === name ? "block" : "none";
+    $("reiter-" + r).className = r === name ? "reiter aktiv" : "reiter";
+  }
+  $("starthg").style.display = name === "bilder" ? "block" : "none";
+  $("hilfe").style.display = "none";
+  $("info").style.display = "none";
+}
+for (const r of REITER) klick("reiter-" + r, () => zeigeReiter(r));
+for (const id of ["hilfe", "info"]) {
+  klick("b-" + id, () => {
+    const offen = $(id).style.display === "block";
+    $("hilfe").style.display = "none";
+    $("info").style.display = "none";
+    $(id).style.display = offen ? "none" : "block";
+    if (!offen) $("inhalt").scrollTop = 0;
+  });
+}
+// ---------- Farbvorgaben und Menügröße ----------
+const FARBEN = [["Eigene Farbe", ""], ["Weiß", "#FFFFFF"], ["Schwarz", "#000000"], ["Blau", "#1F4E9A"],
+  ["Rot", "#B22222"], ["Gold", "#D4AF37"], ["Sand", "#D9C6A0"], ["Grün", "#2E6B45"]];
+for (const liste of document.querySelectorAll(".vorgabe")) {
+  const feld = liste.getAttribute("data-feld");
+  for (const [name] of FARBEN) {
+    const o = document.createElement("option");
+    o.textContent = name;
+    liste.appendChild(o);
+  }
+  liste.selectedIndex = Math.max(0, FARBEN.findIndex(([, hex]) => hex === $(feld).value));
+  liste.addEventListener("change", () => {
+    const hex = FARBEN[Math.max(0, liste.selectedIndex)][1];
+    if (!hex) return;
+    $(feld).value = hex;
+    vorschau();
+  });
+  $(feld).addEventListener("input", () => { liste.selectedIndex = 0; });
+}
+$("menue").addEventListener("change", () => {
+  document.body.className = ["klein", "", "gross"][wahl("menue")];
+});
+zeigeReiter("bilder");
+merke();

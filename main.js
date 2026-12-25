@@ -16,6 +16,8 @@ function zahl(id, standard, min, max) {
   return Math.max(min, Math.min(max, isNaN(n) ? standard : n));
 }
 function wahl(id) { return Math.max(0, $(id).selectedIndex); }
+function layoutArt() { return $("layout").value; }
+function auswahlWert(id) { return id === "layout" ? layoutArt() : wahl(id); }
 function rgb(id) {
   const t = String($(id).value).replace("#", "").trim();
   const n = /^[0-9a-f]{6}$/i.test(t) ? parseInt(t, 16) : 0xffffff;
@@ -120,21 +122,161 @@ function mosaik(n, x0, y0, b, h, a) {
   rechtecke.sort((p, q) => (p.y - q.y) || (p.x - q.x));
   return rechtecke;
 }
+function bildVerhaeltnis(foto, fallback) {
+  return foto.bildBreite > 0 && foto.bildHoehe > 0 ? foto.bildBreite / foto.bildHoehe : fallback;
+}
+function reihenGroessen(n, groesse) {
+  const groessen = [];
+  const schritt = Math.max(1, Math.round(groesse));
+  for (let i = 0; i < n; i += schritt) groessen.push(Math.min(schritt, n - i));
+  return groessen;
+}
+function justierteReihen(n, x0, y0, b, h, a, groessen) {
+  const fallback = b / h;
+  const daten = [];
+  let start = 0;
+  let summeHoehen = 0;
+  for (const groesse of groessen) {
+    const indizes = Array.from({ length: groesse }, (_, i) => start + i);
+    const verhaeltnisse = indizes.map((i) => bildVerhaeltnis(fotos[i], fallback));
+    const summe = verhaeltnisse.reduce((summeWert, wert) => summeWert + wert, 0);
+    const hoehe = (b - (groesse - 1) * a) / summe;
+    daten.push({ indizes, verhaeltnisse, hoehe });
+    summeHoehen += hoehe;
+    start += groesse;
+  }
+  const zeilen = groessen.length;
+  const verfuegbar = h - (zeilen - 1) * a;
+  const skalierung = summeHoehen > 0 && verfuegbar > 0 ? Math.min(1, verfuegbar / summeHoehen) : 1;
+  const skalierteHoehen = daten.map((datenZeile) => datenZeile.hoehe * skalierung);
+  const gesamtHoehe = skalierteHoehen.reduce((summeWert, wert) => summeWert + wert, 0) + (zeilen - 1) * a;
+  let y = y0 + Math.max(0, (h - gesamtHoehe) / 2);
+  const resultat = new Array(n);
+  for (let z = 0; z < zeilen; z++) {
+    const datenZeile = daten[z];
+    const hoehe = skalierteHoehen[z];
+    const breiteSumme = datenZeile.verhaeltnisse.reduce((summeWert, wert) => summeWert + wert * hoehe, 0);
+    let x = x0 + Math.max(0, (b - breiteSumme) / 2);
+    for (let i = 0; i < datenZeile.indizes.length; i++) {
+      const index = datenZeile.indizes[i];
+      const breite = datenZeile.verhaeltnisse[i] * hoehe;
+      resultat[index] = { x, y, b: breite, h: hoehe, w: 0 };
+      x += breite + a;
+    }
+    y += hoehe + a;
+  }
+  return resultat;
+}
+function justierteSpalten(n, x0, y0, b, h, a, spaltenAnzahl) {
+  const anzahl = Math.max(1, Math.min(n, Math.round(spaltenAnzahl)));
+  const proSpalte = Math.ceil(n / anzahl);
+  const groessen = reihenGroessen(n, proSpalte);
+  const fallback = b / h;
+  const daten = [];
+  let start = 0;
+  let summeBreiten = 0;
+  for (const groesse of groessen) {
+    const indizes = Array.from({ length: groesse }, (_, i) => start + i);
+    const verhaeltnisse = indizes.map((i) => bildVerhaeltnis(fotos[i], fallback));
+    const summeKehr = verhaeltnisse.reduce((summeWert, wert) => summeWert + 1 / wert, 0);
+    const breite = (h - (groesse - 1) * a) / summeKehr;
+    daten.push({ indizes, verhaeltnisse, breite });
+    summeBreiten += breite;
+    start += groesse;
+  }
+  const spalten = groessen.length;
+  const verfuegbar = b - (spalten - 1) * a;
+  const skalierung = summeBreiten > 0 && verfuegbar > 0 ? Math.min(1, verfuegbar / summeBreiten) : 1;
+  const skalierteBreiten = daten.map((datenSpalte) => datenSpalte.breite * skalierung);
+  const gesamtBreite = skalierteBreiten.reduce((summeWert, wert) => summeWert + wert, 0) + (spalten - 1) * a;
+  let x = x0 + Math.max(0, (b - gesamtBreite) / 2);
+  const resultat = new Array(n);
+  for (let z = 0; z < spalten; z++) {
+    const datenSpalte = daten[z];
+    const breite = skalierteBreiten[z];
+    const spaltenHoehe = datenSpalte.verhaeltnisse.reduce((summeWert, wert) => summeWert + breite / wert, 0) + (datenSpalte.indizes.length - 1) * a;
+    let y = y0 + Math.max(0, (h - spaltenHoehe) / 2);
+    for (let i = 0; i < datenSpalte.indizes.length; i++) {
+      const index = datenSpalte.indizes[i];
+      const hoehe = breite / datenSpalte.verhaeltnisse[i];
+      resultat[index] = { x, y, b: breite, h: hoehe, w: 0 };
+      y += hoehe + a;
+    }
+    x += breite + a;
+  }
+  return resultat;
+}
+function horizontaleZellen(n, x0, y0, b, h, a) {
+  const zb = (b - (n - 1) * a) / n;
+  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * (zb + a), y: y0, b: zb, h, w: 0 }));
+}
+function vertikaleZellen(n, x0, y0, b, h, a) {
+  const zh = (h - (n - 1) * a) / n;
+  return Array.from({ length: n }, (_, i) => ({ x: x0, y: y0 + i * (zh + a), b, h: zh, w: 0 }));
+}
+function kontaktbogen(n, x0, y0, b, h, a, spalten) {
+  const spaltenZahl = Math.max(1, Math.min(n, Math.round(spalten)));
+  const zeilen = Math.ceil(n / spaltenZahl);
+  let zb = (b - (spaltenZahl - 1) * a) / spaltenZahl;
+  let zh = zb * 0.75;
+  const maxZh = (h - (zeilen - 1) * a) / zeilen;
+  if (zh > maxZh) {
+    zh = maxZh;
+    zb = zh / 0.75;
+  }
+  const gesamtB = spaltenZahl * zb + (spaltenZahl - 1) * a;
+  const gesamtH = zeilen * zh + (zeilen - 1) * a;
+  const startX = x0 + Math.max(0, (b - gesamtB) / 2);
+  const startY = y0 + Math.max(0, (h - gesamtH) / 2);
+  const resultat = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const z = Math.floor(i / spaltenZahl);
+    const inReihe = i % spaltenZahl;
+    const anzahlInReihe = Math.min(spaltenZahl, n - z * spaltenZahl);
+    const reihenBreite = anzahlInReihe * zb + (anzahlInReihe - 1) * a;
+    const reihenStart = startX + (gesamtB - reihenBreite) / 2;
+    resultat[i] = { x: reihenStart + inReihe * (zb + a), y: startY + z * (zh + a), b: zb, h: zh, w: 0 };
+  }
+  return resultat;
+}
 function plaetze(n, W, H) {
   if (n <= 0) return [];
   const a = zahl("abstand", 40, 0, 2000);
-  const art = wahl("layout");
+  const art = layoutArt();
   const b = W - 2 * a, h = H - 2 * a;
-  if (art === 3) return mosaik(n, a, a, b, h, a);
-  if (art === 1 && n > 1) {
-    const haupt = (b - a) * 0.65;
-    return [{ x: a, y: a, b: haupt, h, w: 0 }]
-      .concat(raster(n - 1, 2 * a + haupt, a, b - haupt - a, h, n > 5 ? 2 : 1, a));
-  }
-  const gewunscht = zahl("spalten", 0, 0, 20);
+  const gewunscht = Math.round(zahl("spalten", 0, 0, 20));
   const spalten = gewunscht === 0 ? autoSpalten(n, W, H, a) : gewunscht;
+  if (art === "mosaik") return mosaik(n, a, a, b, h, a);
+  if (art === "autoHoehe") return justierteReihen(n, a, a, b, h, a, reihenGroessen(n, spalten));
+  if (art === "autoBreite") return justierteSpalten(n, a, a, b, h, a, spalten);
+  if (art === "horizontal") return horizontaleZellen(n, a, a, b, h, a);
+  if (art === "vertical") return vertikaleZellen(n, a, a, b, h, a);
+  if (art === "ausgewogen") {
+    const zeilen = Math.max(1, Math.min(n, gewunscht === 0 ? Math.round(Math.sqrt(n * h / b)) : Math.ceil(n / gewunscht)));
+    const basis = Math.floor(n / zeilen);
+    const rest = n % zeilen;
+    const groessen = Array.from({ length: zeilen }, (_, i) => basis + (i < rest ? 1 : 0));
+    return justierteReihen(n, a, a, b, h, a, groessen);
+  }
+  if (art === "hero") {
+    if (n === 1) return [{ x: a, y: a, b, h, w: 0 }];
+    const haupt = (b - a) * 0.65;
+    const restBreite = b - haupt - a;
+    const restSpalten = gewunscht === 0 ? autoSpalten(n - 1, restBreite + 2 * a, h + 2 * a, a) : gewunscht;
+    return [{ x: a, y: a, b: haupt, h, w: 0 }]
+      .concat(raster(n - 1, 2 * a + haupt, a, restBreite, h, restSpalten, a));
+  }
+  if (art === "magazin") {
+    if (n === 1) return [{ x: a, y: a, b, h, w: 0 }];
+    const hauptH = (h - a) * 0.65;
+    const restHoehe = h - hauptH - a;
+    const restSpalten = gewunscht === 0 ? autoSpalten(n - 1, b + 2 * a, restHoehe + 2 * a, a) : gewunscht;
+    return [{ x: a, y: a, b, h: hauptH, w: 0 }]
+      .concat(raster(n - 1, a, 2 * a + hauptH, b, restHoehe, restSpalten, a));
+  }
+  if (art === "kontakt") return kontaktbogen(n, a, a, b, h, a, spalten);
   const res = raster(n, a, a, b, h, spalten || 1, a);
-  if (art === 2) {
+  if (art === "verstreut") {
     res.forEach((p, i) => {
       p.x += (zufall(i, 2) - 0.5) * p.b * 0.25;
       p.y += (zufall(i, 3) - 0.5) * p.h * 0.25;
@@ -397,7 +539,7 @@ function neuesFoto(datei) {
 function zustand() {
   const felder = {};
   for (const id of MERKFELDER) {
-    felder[id] = id === "schatten" ? $(id).checked : AUSWAHL.includes(id) ? wahl(id) : $(id).value;
+    felder[id] = id === "schatten" ? $(id).checked : AUSWAHL.includes(id) ? auswahlWert(id) : $(id).value;
   }
   const bilder = fotos.map((f) => Object.assign({}, f));
   const schluessel = JSON.stringify([felder, seed, hgBild && hgBild.nativePath,
@@ -418,7 +560,10 @@ function springe(richtung) {
   stelle += richtung;
   for (const id of MERKFELDER) {
     if (id === "schatten") $(id).checked = z.felder[id];
-    else if (AUSWAHL.includes(id)) $(id).selectedIndex = z.felder[id];
+    else if (AUSWAHL.includes(id)) {
+      if (id === "layout") $(id).value = z.felder[id];
+      else $(id).selectedIndex = z.felder[id];
+    }
     else $(id).value = z.felder[id];
   }
   fotos.splice(0, fotos.length, ...z.bilder.map((f) => Object.assign({}, f)));

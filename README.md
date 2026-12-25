@@ -7,7 +7,7 @@ Photoshop-UXP-Plugin für Fotocollagen mit Layouts, Hintergründen, Rahmen, Text
 - Mehrere Bilder auswählen, hinzufügen, austauschen, sortieren und entfernen
 - Bilder in der Vorschau auswählen, verschieben und mit Umschalttaste drehen
 - Individuelle Bildrahmengröße, Drehung, Position und Ebenenreihenfolge
-- Raster-, Hauptfoto-, verstreute und Mosaik-Layouts
+- Layouts: Auto gleiche Höhe/Breite, Mosaik flexible Reihen, horizontale und vertikale feste Zellen, Raster, ausgewogene Reihen, Hero links, Magazin oben, Kontaktbogen und Verstreut
 - Automatische Erkennung von Quer- und Hochformat sowie seitenverhältnisabhängige Rasterspalten (`0 = automatisch`)
 - Einfarbiger, gestreifter, karierter oder bildbasierter Hintergrund
 - Bildrahmen und Polaroid-Stil mit Rahmenfarbe und Schlagschatten
@@ -28,7 +28,7 @@ Erstellte und exportierte Dokumente sind auf maximal 40 Megapixel begrenzt. Die 
 ## Testen
 
 1. Mit zwei oder drei Bildern auf „Vorschau in Photoshop bearbeiten“ klicken und die Ebenen im geöffneten Dokument prüfen.
-2. Querformat- und Hochformatbilder sowie das Mosaik-Layout mit Rasterspalten `0` testen.
+2. Alle Layouts mit Quer- und Hochformatbildern testen, insbesondere Mosaik, Hero, Magazin und Kontaktbogen.
 3. Rahmenfarbe, Hintergrundbild, Text und Bilddrehung testen.
 4. Jeden Exportbereich testen, insbesondere TIFF und WebP, da diese über Photoshop-Befehle gespeichert werden.
 5. Große Dokumentmaße testen, um das 40-Megapixel-Limit zu prüfen.

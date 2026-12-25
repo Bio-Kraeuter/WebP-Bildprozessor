@@ -526,7 +526,10 @@ klick("bZurueck", () => springe(-1));
 klick("bWieder", () => springe(1));
 klick("bErstellen", () => {
   if (!fotos.length) { melde("Bitte zuerst Bilder auswählen."); return; }
-  modal(() => erstelle(false));
+  modal(async () => {
+    const doc = await erstelle(false);
+    app.activeDocument = doc;
+  });
 });
 klick("bExport", exportiere);
 

@@ -12,9 +12,10 @@ Photoshop-UXP-Plugin für Fotocollagen mit Layouts, Hintergründen, Rahmen, Text
 - Bildrahmen und Polaroid-Stil mit Rahmenfarbe und Schlagschatten
 - Text mit Größe, Farbe und Position
 - Rückgängig und Wiederholen
+- Bearbeitbare Photoshop-Vorschau als Dokument mit einzelnen Fotoebenen
 - Export als JPEG, PNG, TIFF, WebP und PSD
 
-Erstellte und exportierte Dokumente sind auf maximal 40 Megapixel begrenzt. Die Vorschau wird auf höchstens 900 Pixel in der längsten Seite skaliert.
+Erstellte und exportierte Dokumente sind auf maximal 40 Megapixel begrenzt. Die Vorschau wird auf höchstens 900 Pixel in der längsten Seite skaliert. Das Bedienfeld hat eine bevorzugte Breite von 550 Pixel.
 
 ## In Photoshop laden
 
@@ -25,7 +26,7 @@ Erstellte und exportierte Dokumente sind auf maximal 40 Megapixel begrenzt. Die 
 
 ## Testen
 
-1. Mit zwei oder drei Bildern eine Collage erstellen und die Ebenen in Photoshop prüfen.
+1. Mit zwei oder drei Bildern auf „Vorschau in Photoshop bearbeiten“ klicken und die Ebenen im geöffneten Dokument prüfen.
 2. Rahmenfarbe, Hintergrundbild, Text und Bilddrehung testen.
 3. Jeden Exportbereich testen, insbesondere TIFF und WebP, da diese über Photoshop-Befehle gespeichert werden.
 4. Große Dokumentmaße testen, um das 40-Megapixel-Limit zu prüfen.

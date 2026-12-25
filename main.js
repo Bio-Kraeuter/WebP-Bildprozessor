@@ -52,17 +52,87 @@ function raster(n, x0, y0, b, h, spalten, a) {
     return { x: x0 + versatz + (i % spalten) * (zb + a), y: y0 + z * (zh + a), b: zb, h: zh, w: 0 };
   });
 }
+function durchschnittlichesBildverhaeltnis(fallback) {
+  const bekannte = fotos.filter((f) => f.bildBreite > 0 && f.bildHoehe > 0);
+  if (!bekannte.length) return fallback;
+  return bekannte.reduce((summe, f) => summe + f.bildBreite / f.bildHoehe, 0) / bekannte.length;
+}
+function autoSpalten(n, W, H, a) {
+  const bildVerhaeltnis = durchschnittlichesBildverhaeltnis(W / H);
+  let beste = 1;
+  let besterWert = Infinity;
+  for (let spalten = 1; spalten <= Math.min(n, 20); spalten++) {
+    const zeilen = Math.ceil(n / spalten);
+    const b = (W - 2 * a - (spalten - 1) * a) / spalten;
+    const h = (H - 2 * a - (zeilen - 1) * a) / zeilen;
+    if (b <= 0 || h <= 0) continue;
+    const wert = Math.abs(Math.log((b / h) / bildVerhaeltnis));
+    if (wert < besterWert) {
+      besterWert = wert;
+      beste = spalten;
+    }
+  }
+  return beste;
+}
+function mosaik(n, x0, y0, b, h, a) {
+  if (n <= 0) return [];
+  const rechtecke = [{ x: x0, y: y0, b, h, w: 0 }];
+  const quer = fotos.filter((f) => f.querformat).length;
+  const hoch = fotos.filter((f) => f.querformat === false).length;
+  let vertikal = quer < hoch;
+  while (rechtecke.length < n) {
+    let index = -1;
+    let besteFlaeche = -1;
+    for (let i = 0; i < rechtecke.length; i++) {
+      const r = rechtecke[i];
+      if (r.b - a <= 1 && r.h - a <= 1) continue;
+      const flaeche = r.b * r.h;
+      if (flaeche > besteFlaeche) {
+        besteFlaeche = flaeche;
+        index = i;
+      }
+    }
+    if (index < 0) break;
+    const r = rechtecke[index];
+    const kannVertikal = r.b - a > 1;
+    const kannHorizontal = r.h - a > 1;
+    if (!kannVertikal) vertikal = false;
+    else if (!kannHorizontal) vertikal = true;
+    const ratio = 0.35 + zufall(rechtecke.length, 7) * 0.3;
+    if (vertikal) {
+      const b1 = (r.b - a) * ratio;
+      const b2 = r.b - a - b1;
+      rechtecke.splice(index, 1,
+        { x: r.x, y: r.y, b: b1, h: r.h, w: 0 },
+        { x: r.x + b1 + a, y: r.y, b: b2, h: r.h, w: 0 });
+    } else {
+      const h1 = (r.h - a) * ratio;
+      const h2 = r.h - a - h1;
+      rechtecke.splice(index, 1,
+        { x: r.x, y: r.y, b: r.b, h: h1, w: 0 },
+        { x: r.x, y: r.y + h1 + a, b: r.b, h: h2, w: 0 });
+    }
+    vertikal = !vertikal;
+  }
+  if (rechtecke.length < n) {
+    return raster(n, x0, y0, b, h, autoSpalten(n, b + 2 * a, h + 2 * a, a), a);
+  }
+  rechtecke.sort((p, q) => (p.y - q.y) || (p.x - q.x));
+  return rechtecke;
+}
 function plaetze(n, W, H) {
   if (n <= 0) return [];
   const a = zahl("abstand", 40, 0, 2000);
   const art = wahl("layout");
   const b = W - 2 * a, h = H - 2 * a;
+  if (art === 3) return mosaik(n, a, a, b, h, a);
   if (art === 1 && n > 1) {
     const haupt = (b - a) * 0.65;
     return [{ x: a, y: a, b: haupt, h, w: 0 }]
       .concat(raster(n - 1, 2 * a + haupt, a, b - haupt - a, h, n > 5 ? 2 : 1, a));
   }
-  const spalten = art === 2 ? Math.ceil(Math.sqrt(n * W / H)) : Math.round(zahl("spalten", 3, 1, 20));
+  const gewunscht = zahl("spalten", 0, 0, 20);
+  const spalten = gewunscht === 0 ? autoSpalten(n, W, H, a) : gewunscht;
   const res = raster(n, a, a, b, h, spalten || 1, a);
   if (art === 2) {
     res.forEach((p, i) => {
@@ -75,6 +145,19 @@ function plaetze(n, W, H) {
 }
 
 // ---------- Zeichnen ----------
+async function metadatenLaden(foto) {
+  if (foto.bildBreite > 0 && foto.bildHoehe > 0) return;
+  const vorher = app.documents.length;
+  const original = await app.open(foto.datei);
+  const warOffen = app.documents.length === vorher;
+  foto.bildBreite = original.width;
+  foto.bildHoehe = original.height;
+  foto.querformat = original.width >= original.height;
+  if (!warOffen) await original.close(constants.SaveOptions.DONOTSAVECHANGES);
+}
+async function metadatenAlleLaden() {
+  for (const foto of fotos) await metadatenLaden(foto);
+}
 async function oeffneKopie(datei) {
   const vorher = app.documents.length;
   const original = await app.open(datei);
@@ -205,6 +288,7 @@ async function zeichneText(doc, s) {
     doc.height * zahl("textY", 92, 0, 100) / 100 - (r.top + r.bottom) / 2);
 }
 async function erstelle(vorschau) {
+  await metadatenAlleLaden();
   const W = Math.round(zahl("breite", 3000, 100, 30000));
   const H = Math.round(zahl("hoehe", 2000, 100, 30000));
   const s = vorschau ? Math.min(1, 900 / Math.max(W, H)) : 1;
@@ -263,6 +347,7 @@ async function vorschau() {
     const W = Math.round(zahl("breite", 3000, 100, 30000));
     const H = Math.round(zahl("hoehe", 2000, 100, 30000));
     ansicht = { W, H, fotos: fotos.slice(), p: plaetze(fotos.length, W, H) };
+    zeigeFoto();
   });
   if (nochmal) { nochmal = false; await vorschau(); }
 }
@@ -305,7 +390,7 @@ let stelle = -1;
 function melde(text) { $("status").textContent = text; }
 function aktuell() { return fotos[wahl("foto")]; }
 function neuesFoto(datei) {
-  return { id: naechsteId++, datei, dreh: 0, fb: 0, fh: 0, dx: 0, dy: 0, z: 0 };
+  return { id: naechsteId++, datei, dreh: 0, fb: 0, fh: 0, dx: 0, dy: 0, z: 0, bildBreite: 0, bildHoehe: 0, querformat: null };
 }
 
 // ---------- Rückgängig / Wiederholen ----------
@@ -435,6 +520,9 @@ klick("bTausch", async () => {
   const datei = await fs.getFileForOpening({ types: TYPEN });
   if (!datei) return;
   f.datei = datei;
+  f.bildBreite = 0;
+  f.bildHoehe = 0;
+  f.querformat = null;
   zeigeListe(wahl("foto"));
   vorschau();
 });

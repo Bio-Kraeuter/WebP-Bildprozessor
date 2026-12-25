@@ -7,7 +7,8 @@ Photoshop-UXP-Plugin für Fotocollagen mit Layouts, Hintergründen, Rahmen, Text
 - Mehrere Bilder auswählen, hinzufügen, austauschen, sortieren und entfernen
 - Bilder in der Vorschau auswählen, verschieben und mit Umschalttaste drehen
 - Individuelle Bildrahmengröße, Drehung, Position und Ebenenreihenfolge
-- Raster-, Hauptfoto- und verstreute Layouts
+- Raster-, Hauptfoto-, verstreute und Mosaik-Layouts
+- Automatische Erkennung von Quer- und Hochformat sowie seitenverhältnisabhängige Rasterspalten (`0 = automatisch`)
 - Einfarbiger, gestreifter, karierter oder bildbasierter Hintergrund
 - Bildrahmen und Polaroid-Stil mit Rahmenfarbe und Schlagschatten
 - Text mit Größe, Farbe und Position
@@ -27,8 +28,9 @@ Erstellte und exportierte Dokumente sind auf maximal 40 Megapixel begrenzt. Die 
 ## Testen
 
 1. Mit zwei oder drei Bildern auf „Vorschau in Photoshop bearbeiten“ klicken und die Ebenen im geöffneten Dokument prüfen.
-2. Rahmenfarbe, Hintergrundbild, Text und Bilddrehung testen.
-3. Jeden Exportbereich testen, insbesondere TIFF und WebP, da diese über Photoshop-Befehle gespeichert werden.
-4. Große Dokumentmaße testen, um das 40-Megapixel-Limit zu prüfen.
+2. Querformat- und Hochformatbilder sowie das Mosaik-Layout mit Rasterspalten `0` testen.
+3. Rahmenfarbe, Hintergrundbild, Text und Bilddrehung testen.
+4. Jeden Exportbereich testen, insbesondere TIFF und WebP, da diese über Photoshop-Befehle gespeichert werden.
+5. Große Dokumentmaße testen, um das 40-Megapixel-Limit zu prüfen.
 
 Die statische JavaScript-Syntaxprüfung kann mit `node --check main.js` ausgeführt werden. Ein Test in Photoshop wurde in dieser Entwicklungsumgebung nicht durchgeführt.

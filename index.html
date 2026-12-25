@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="styles.css" />
+    <title>RW PhotoCollage Creative Studio</title>
+  </head>
+  <body>
+    <header class="brand">
+      <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div>
+        <div class="brand-title">RW PhotoCollage</div>
+        <div class="brand-subtitle">CREATIVE STUDIO</div>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Arbeitsbereiche">
+      <button class="tab active" data-tab="bilder">Bilder</button>
+      <button class="tab" data-tab="design">Design</button>
+      <button class="tab" data-tab="hintergrund">Hintergrund</button>
+      <button class="tab" data-tab="dokument">Dokument</button>
+      <button class="tab" data-tab="export">Export</button>
+    </nav>
+
+    <main>
+      <section class="toolbar">
+        <button id="previewButton" class="secondary">Große Vorschau</button>
+        <button id="refreshButton" class="secondary">Vorschau aktualisieren</button>
+      </section>
+
+      <section class="tab-content active" data-content="bilder">
+        <p class="status" id="status">Bereit für die Bildauswahl.</p>
+        <div class="button-row">
+          <button id="selectImages">Bilder auswählen</button>
+          <button id="addImages">Weitere Bilder hinzufügen</button>
+        </div>
+        <div class="button-row">
+          <button id="selectBackground" class="wide">Hintergrundbild einfügen / wechseln</button>
+        </div>
+        <div id="imageList" class="image-list" aria-label="Ausgewählte Bilder"></div>
+        <p class="hint">Bilder mit Ziehen oder den Pfeilen sortieren. Die Reihenfolge wird im Collage-Ergebnis übernommen.</p>
+      </section>
+
+      <section class="tab-content" data-content="design">
+        <h2>Collage-Design</h2>
+        <label class="field">
+          <span>Spalten</span>
+          <input id="columns" type="number" min="1" max="12" value="3" />
+        </label>
+        <label class="field">
+          <span>Abstand zwischen Bildern (px)</span>
+          <input id="gap" type="number" min="0" max="500" value="18" />
+        </label>
+        <label class="field">
+          <span>Rand um die Collage (px)</span>
+          <input id="margin" type="number" min="0" max="1000" value="24" />
+        </label>
+        <label class="field">
+          <span>Ecken abrunden (px)</span>
+          <input id="radius" type="number" min="0" max="300" value="0" />
+        </label>
+      </section>
+
+      <section class="tab-content" data-content="hintergrund">
+        <h2>Hintergrund</h2>
+        <label class="field">
+          <span>Hintergrundfarbe</span>
+          <input id="backgroundColor" type="color" value="#a36a36" />
+        </label>
+        <button id="removeBackground" class="wide">Hintergrundbild entfernen</button>
+        <p id="backgroundName" class="hint">Kein Hintergrundbild ausgewählt.</p>
+      </section>
+
+      <section class="tab-content" data-content="dokument">
+        <h2>Dokumentgröße</h2>
+        <label class="field">
+          <span>Breite (px)</span>
+          <input id="docWidth" type="number" min="100" max="30000" value="2400" />
+        </label>
+        <label class="field">
+          <span>Höhe (px)</span>
+          <input id="docHeight" type="number" min="100" max="30000" value="3000" />
+        </label>
+        <p class="hint">Das Format lässt sich frei über Breite und Höhe in Pixeln festlegen. Die Auflösung (dpi) kannst du nach dem Erstellen in Photoshop ändern.</p>
+      </section>
+
+      <section class="tab-content" data-content="export">
+        <h2>Export</h2>
+        <label class="field">
+          <span>Dateiformat</span>
+          <select id="exportFormat">
+            <option value="jpeg">JPEG</option>
+            <option value="png">PNG</option>
+            <option value="webp">WebP</option>
+            <option value="tiff">TIFF</option>
+            <option value="psd">Photoshop (PSD)</option>
+            <option value="pdf">PDF</option>
+          </select>
+        </label>
+        <label class="field" id="qualityField">
+          <span>Bildqualität (%)</span>
+          <input id="quality" type="number" min="1" max="100" value="90" />
+        </label>
+        <label class="field">
+          <span>Dateiname</span>
+          <input id="exportName" type="text" value="RW-PhotoCollage" maxlength="120" />
+        </label>
+        <label class="field">
+          <span>DPI</span>
+          <input id="exportDpi" type="number" min="1" max="1200" value="300" />
+        </label>
+        <p id="exportPreview" class="hint" aria-live="polite">JPEG · 90 % · 300 DPI</p>
+        <p class="hint">PSD behält getrennte, bearbeitbare Fotoebenen. TIFF, PDF und gerasterte Formate werden als vollständige Collage exportiert.</p>
+      </section>
+
+      <section class="preview-wrap" id="previewWrap">
+        <h2>Vorschau</h2>
+        <div class="canvas-frame"><canvas id="previewCanvas" width="720" height="900"></canvas></div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="button-row">
+        <button id="undoButton" class="secondary" disabled>Rückgängig</button>
+        <button id="redoButton" class="secondary" disabled>Wiederholen</button>
+      </div>
+      <div class="button-row">
+        <button id="createButton" class="primary">Collage mit Fotoebenen erstellen</button>
+        <button id="exportButton" class="primary">Collage exportieren</button>
+      </div>
+      <p id="footerStatus" class="footer-status">Version 1.2.0</p>
+    </footer>
+
+    <script src="main.js"></script>
+  </body>
+</html>

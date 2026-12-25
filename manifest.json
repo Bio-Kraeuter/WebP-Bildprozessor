@@ -11,6 +11,16 @@
   "requiredPermissions": {
     "localFileSystem": "request"
   },
+  "icons": [
+    {
+      "width": 23,
+      "height": 23,
+      "path": "icons/icon.png",
+      "scale": [1, 2],
+      "theme": ["darkest", "dark", "medium", "lightest", "light"],
+      "species": ["generic"]
+    }
+  ],
   "entrypoints": [
     {
       "type": "panel",
@@ -29,7 +39,16 @@
       "preferredFloatingSize": {
         "width": 640,
         "height": 1000
-      }
+      },
+      "icons": [
+        {
+          "width": 23,
+          "height": 23,
+          "path": "icons/icon.png",
+          "scale": [1, 2],
+          "theme": ["darkest", "dark", "medium", "lightest", "light"]
+        }
+      ]
     }
   ]
 }

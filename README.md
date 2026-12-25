@@ -39,3 +39,11 @@ Die Photoshop-Synchronisation überträgt die Ebenenauswahl in beide Richtungen 
 5. Große Dokumentmaße testen, um das 40-Megapixel-Limit zu prüfen.
 
 Die statische JavaScript-Syntaxprüfung kann mit `node --check main.js` ausgeführt werden. Ein Test in Photoshop wurde in dieser Entwicklungsumgebung nicht durchgeführt.
+
+## CCX-Paket erstellen
+
+1. Das Plugin im UXP Developer Tool laden und testen.
+2. **Unload**, dann **Add Plugin → `manifest.json` → Load** wählen.
+3. **Package** wählen und den Speicherort bestätigen.
+
+Das Manifest enthält Plugin- und Panel-Symbole als PNG in 1x- und 2x-Auflösung.

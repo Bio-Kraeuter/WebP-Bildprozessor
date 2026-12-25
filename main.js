@@ -23,11 +23,15 @@ function zahl(id, standard, min, max) {
 }
 function wahl(id) { return Math.max(0, $(id).selectedIndex); }
 function layoutArt() { return $("layout").value; }
+function layoutWert(button) { return button.getAttribute("data-layout"); }
 function auswahlWert(id) { return id === "layout" ? layoutArt() : wahl(id); }
 function setzeLayout(wert) {
   $("layout").value = wert;
   document.querySelectorAll("#layoutButtons button").forEach((button) => {
-    button.classList.toggle("active", button.dataset.layout === wert);
+    const aktiv = layoutWert(button) === wert;
+    if (aktiv) button.classList.add("active");
+    else button.classList.remove("active");
+    button.setAttribute("aria-pressed", aktiv ? "true" : "false");
   });
 }
 function rgb(id) {
@@ -983,7 +987,7 @@ for (const liste of document.querySelectorAll(".vorgabe")) {
 }
 document.querySelectorAll("#layoutButtons button").forEach((button) => {
   button.addEventListener("click", () => {
-    setzeLayout(button.dataset.layout);
+    setzeLayout(layoutWert(button));
     vorschau();
   });
 });

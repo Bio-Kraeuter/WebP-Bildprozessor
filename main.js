@@ -10,6 +10,12 @@ let aktiv = false;
 let nochmal = false;
 let ansicht = null; // Layout der letzten Vorschau
 let zug = null;     // laufendes Ziehen mit der Maus
+let photoshopVorschauId = null;
+let photoshopEbenen = new Map();
+let photoshopGeometrie = new Map();
+let photoshopLayout = null;
+let sammleEbenen = false;
+let photoshopSynchronisation = false;
 
 function zahl(id, standard, min, max) {
   const n = parseFloat(String($(id).value).replace(",", "."));
@@ -411,6 +417,10 @@ async function zeichneFoto(doc, foto, p, s) {
   const mx = (p.x + p.b / 2 + p.b * foto.dx / 100) * s;
   const my = (p.y + p.h / 2 + p.h * foto.dy / 100) * s;
   await ebene.translate(mx - (r.left + r.right) / 2, my - (r.top + r.bottom) / 2);
+  if (sammleEbenen) {
+    photoshopEbenen.set(foto.id, ebene.id);
+    photoshopGeometrie.set(foto.id, { x: mx, y: my });
+  }
   if ($("schatten").checked) await schatten(s);
 }
 async function zeichneText(doc, s) {
@@ -466,6 +476,112 @@ async function modal(aufgabe) {
     $("status").textContent = "Fehler: " + e.message;
   }
   aktiv = false;
+}
+function photoshopDokument() {
+  if (!photoshopVorschauId) return null;
+  for (let i = 0; i < app.documents.length; i++) {
+    if (app.documents[i].id === photoshopVorschauId) return app.documents[i];
+  }
+  return null;
+}
+function photoshopEbene(doc, layerId) {
+  for (let i = 0; i < doc.layers.length; i++) {
+    if (doc.layers[i].id === layerId) return doc.layers[i];
+  }
+  return null;
+}
+function photoshopVerschieben(p, alt, bounds) {
+  const x = (bounds.left + bounds.right) / 2;
+  const y = (bounds.top + bounds.bottom) / 2;
+  const dx = x - alt.x;
+  const dy = y - alt.y;
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return null;
+  return { dx: dx / p.b * 100, dy: dy / p.h * 100, x, y };
+}
+async function photoshopEbeneAuswaehlen() {
+  if (!photoshopVorschauId || aktiv || photoshopSynchronisation) return;
+  const foto = aktuell();
+  if (!foto) return;
+  const layerId = photoshopEbenen.get(foto.id);
+  const doc = photoshopDokument();
+  if (!doc) {
+    photoshopVorschauId = null;
+    photoshopEbenen.clear();
+    photoshopGeometrie.clear();
+    photoshopLayout = null;
+    return;
+  }
+  if (layerId === undefined) return;
+  photoshopSynchronisation = true;
+  try {
+    await core.executeAsModal(async () => {
+      app.activeDocument = doc;
+      const ebene = photoshopEbene(doc, layerId);
+      if (ebene) ebene.select();
+    }, { commandName: "Collage Studio: Ebene auswählen" });
+  } catch (e) {
+    melde(`Photoshop-Ebene konnte nicht ausgewählt werden: ${e.message}`);
+  } finally {
+    photoshopSynchronisation = false;
+  }
+}
+async function photoshopEvent(eventName) {
+  if (aktiv || photoshopSynchronisation || !photoshopVorschauId) return;
+  try {
+    const doc = photoshopDokument();
+    if (!doc) {
+      photoshopVorschauId = null;
+      photoshopEbenen.clear();
+      photoshopGeometrie.clear();
+      photoshopLayout = null;
+      return;
+    }
+    if (!app.activeDocument || app.activeDocument.id !== doc.id) return;
+    const ebene = doc.activeLayers && doc.activeLayers[0];
+    if (!ebene) return;
+    let fotoId = null;
+    for (const [id, layerId] of photoshopEbenen) {
+      if (layerId === ebene.id) {
+        fotoId = id;
+        break;
+      }
+    }
+    if (fotoId === null) return;
+    const index = fotos.findIndex((f) => f.id === fotoId);
+    if (index < 0) return;
+    if (eventName === "select") {
+      if (wahl("foto") !== index) {
+        $("foto").selectedIndex = index;
+        zeigeFoto();
+      }
+      return;
+    }
+    if (!photoshopLayout || photoshopLayout.schluessel !== zustand().schluessel) return;
+    const alt = photoshopGeometrie.get(fotoId);
+    if (!alt) return;
+    const bounds = ebene.boundsNoEffects || ebene.bounds;
+    const verschiebung = photoshopVerschieben(photoshopLayout.p[index], alt, bounds);
+    if (!verschiebung) return;
+    const foto = fotos[index];
+    foto.dx = (foto.dx || 0) + verschiebung.dx;
+    foto.dy = (foto.dy || 0) + verschiebung.dy;
+    photoshopGeometrie.set(fotoId, { x: verschiebung.x, y: verschiebung.y });
+    photoshopLayout.schluessel = zustand().schluessel;
+    await vorschau();
+    photoshopSynchronisation = true;
+    try {
+      await core.executeAsModal(async () => {
+        app.activeDocument = doc;
+        const ziel = photoshopEbene(doc, ebene.id);
+        if (ziel) ziel.select();
+      }, { commandName: "Collage Studio: Photoshop-Vorschau" });
+      melde("Photoshop-Änderung übernommen.");
+    } finally {
+      photoshopSynchronisation = false;
+    }
+  } catch (e) {
+    melde(`Photoshop-Synchronisation fehlgeschlagen: ${e.message}`);
+  }
 }
 async function vorschau() {
   merke();
@@ -643,6 +759,7 @@ function waehle(i) {
   if (!fotos.length) return;
   $("foto").selectedIndex = Math.max(0, Math.min(i, fotos.length - 1));
   zeigeFoto();
+  photoshopEbeneAuswaehlen();
 }
 function tausche(richtung) {
   const i = wahl("foto"), j = i + richtung;
@@ -706,7 +823,10 @@ klick("bTausch", async () => {
   zeigeListe(wahl("foto"));
   vorschau();
 });
-$("foto").addEventListener("change", zeigeFoto);
+$("foto").addEventListener("change", () => {
+  zeigeFoto();
+  photoshopEbeneAuswaehlen();
+});
 $("nummer").addEventListener("change", () => waehle(zahl("nummer", 1, 1, 9999) - 1));
 
 for (const feld of ["bildB", "bildH"]) $(feld).addEventListener("change", () => setzeGroesse(feld));
@@ -792,12 +912,26 @@ klick("bMischen", () => { seed++; vorschau(); });
 klick("bVorschau", vorschau);
 klick("bZurueck", () => springe(-1));
 klick("bWieder", () => springe(1));
-klick("bErstellen", () => {
+klick("bErstellen", async () => {
   if (!fotos.length) { melde("Bitte zuerst Bilder auswählen."); return; }
-  modal(async () => {
-    const doc = await erstelle(false);
-    app.activeDocument = doc;
-  });
+  photoshopVorschauId = null;
+  photoshopEbenen = new Map();
+  photoshopGeometrie = new Map();
+  photoshopLayout = null;
+  sammleEbenen = true;
+  let erstellt = false;
+  try {
+    await modal(async () => {
+      const doc = await erstelle(false);
+      photoshopVorschauId = doc.id;
+      photoshopLayout = { W: doc.width, H: doc.height, p: plaetze(fotos.length, doc.width, doc.height), schluessel: zustand().schluessel };
+      app.activeDocument = doc;
+      erstellt = true;
+    });
+    if (erstellt) await photoshopEbeneAuswaehlen();
+  } finally {
+    sammleEbenen = false;
+  }
 });
 klick("bExport", exportiere);
 
@@ -847,5 +981,8 @@ $("menue").addEventListener("change", () => {
 });
 $("vorschau").addEventListener("load", markiereAuswahl);
 window.addEventListener("resize", markiereAuswahl);
+action.addNotificationListener(["select", "move", "transform", "rotateEventEnum"], photoshopEvent).catch((e) => {
+  melde(`Photoshop-Ereignisse konnten nicht registriert werden: ${e.message}`);
+});
 zeigeReiter("bilder");
 merke();

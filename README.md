@@ -6,6 +6,7 @@ Photoshop-UXP-Plugin für Fotocollagen mit Layouts, Hintergründen, Rahmen, Text
 
 - Mehrere Bilder auswählen, hinzufügen, austauschen, sortieren und entfernen
 - Bilder in der Vorschau auswählen, verschieben und mit Umschalttaste drehen
+- Ausgewähltes Bild in der Vorschau mit goldenem Rahmen und Bildnummer markieren
 - Individuelle Bildrahmengröße, Drehung, Position und Ebenenreihenfolge
 - Layouts: Auto gleiche Höhe/Breite, Mosaik flexible Reihen, horizontale und vertikale feste Zellen, Raster, ausgewogene Reihen, Hero links, Magazin oben, Kontaktbogen und Verstreut
 - Automatische Erkennung von Quer- und Hochformat sowie seitenverhältnisabhängige Rasterspalten (`0 = automatisch`)

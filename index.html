@@ -19,7 +19,10 @@
   .teil, .breit { flex: 1; margin: 0 2px; }
   .kurz { width: 55px; margin: 0 4px; }
   .voll { display: flex; width: 100%; margin: 4px 0; justify-content: center; }
-  #vorschau { width: 100%; }
+  #vorschauContainer { position: relative; overflow: hidden; }
+  #vorschau { display: block; width: 100%; }
+  #auswahlRahm { display: none; position: absolute; border: 3px solid #d4af37; background: rgba(212, 175, 55, .12); box-sizing: border-box; pointer-events: none; transform-origin: center; box-shadow: 0 0 0 2px rgba(0, 0, 0, .65); }
+  #auswahlRahm::after { content: attr(data-num); position: absolute; top: 3px; left: 3px; padding: 2px 6px; background: #d4af37; color: #1b1b1b; font-weight: 700; }
   #hilfe, #info { display: none; border: 1px solid #d4af37; padding: 8px; margin-bottom: 8px; }
   .klein, .klein input, .klein select, .klein button { font-size: 12px; }
   .gross, .gross input, .gross select, .gross button { font-size: 18px; }
@@ -37,7 +40,7 @@
 <div id="hgName">kein Bild</div>
 <div class="z"><label>Deckkraft Bild (%):</label><input id="hgDeck" value="100"></div>
 </div>
-<img id="vorschau">
+<div id="vorschauContainer"><img id="vorschau"><div id="auswahlRahm"></div></div>
 <div>Bild drehen (ausgewähltes Bild): <span id="grad">0</span>°</div>
 <input type="range" id="regler" class="voll" min="-180" max="180" value="0">
 <button class="voll" id="bVorschau">Vorschau aktualisieren</button>

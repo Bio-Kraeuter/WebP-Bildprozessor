@@ -582,16 +582,51 @@ function rahmenGroesse() {
     Math.round(zahl("hoehe", 2000, 100, 30000)))[i];
   return { b: Math.round(f.fb || p.b), h: Math.round(f.fh || p.h) };
 }
+function auswahlGeometrie(f, p) {
+  const fb = f.fb || p.b;
+  const fh = f.fh || p.h;
+  const mx = p.x + p.b / 2 + p.b * f.dx / 100;
+  const my = p.y + p.h / 2 + p.h * f.dy / 100;
+  return { left: mx - fb / 2, top: my - fh / 2, width: fb, height: fh, winkel: (p.w || 0) + f.dreh };
+}
+function markiereAuswahl() {
+  const rahm = $("auswahlRahm");
+  const f = aktuell();
+  if (!f || !ansicht) {
+    rahm.style.display = "none";
+    return;
+  }
+  const index = ansicht.fotos.indexOf(f);
+  const bild = $("vorschau");
+  if (index < 0 || !bild.clientWidth || !bild.clientHeight) {
+    rahm.style.display = "none";
+    return;
+  }
+  const g = auswahlGeometrie(f, ansicht.p[index]);
+  const scaleX = bild.clientWidth / ansicht.W;
+  const scaleY = bild.clientHeight / ansicht.H;
+  rahm.style.left = `${g.left * scaleX}px`;
+  rahm.style.top = `${g.top * scaleY}px`;
+  rahm.style.width = `${g.width * scaleX}px`;
+  rahm.style.height = `${g.height * scaleY}px`;
+  rahm.style.transform = `rotate(${g.winkel}deg)`;
+  rahm.dataset.num = String(index + 1);
+  rahm.style.display = "block";
+}
 function zeigeFoto() {
   const f = aktuell();
   $("nummer").value = f ? String(wahl("foto") + 1) : "";
-  if (!f) return;
+  if (!f) {
+    $("auswahlRahm").style.display = "none";
+    return;
+  }
   for (const feld of ["dreh", "dx", "dy"]) $(feld).value = String(f[feld]);
   $("regler").value = f.dreh;
   $("grad").textContent = String(f.dreh);
   const g = rahmenGroesse();
   $("bildB").value = String(g.b);
   $("bildH").value = String(g.h);
+  markiereAuswahl();
 }
 function zeigeListe(index) {
   const liste = $("foto");
@@ -808,6 +843,9 @@ for (const liste of document.querySelectorAll(".vorgabe")) {
 }
 $("menue").addEventListener("change", () => {
   document.body.className = ["klein", "", "gross"][wahl("menue")];
+  markiereAuswahl();
 });
+$("vorschau").addEventListener("load", markiereAuswahl);
+window.addEventListener("resize", markiereAuswahl);
 zeigeReiter("bilder");
 merke();

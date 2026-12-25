@@ -8,7 +8,7 @@
   #kopf { padding: 10px 14px; color: #d4af6a; font-size: 18px; font-weight: bold; border-bottom: 1px solid #4a3f2a; }
   #leiste, .r { display: flex; align-items: center; }
   #leiste { padding: 4px 8px; }
-  .reiter { flex: 1; margin: 2px; border: 2px solid transparent; }
+  .reiter { flex: 1; min-height: 38px; margin: 2px; border: 2px solid transparent; border-radius: 8px; background: #777; color: #eeeeee; }
   .reiter.aktiv { border-color: #d4af37; color: #d4af37; }
   #inhalt { flex: 1; min-height: 0; overflow-y: scroll; padding: 8px 14px 30px; }
   #fuss { padding: 6px 12px; border-top: 1px solid #4a3f2a; text-align: center; }
@@ -19,6 +19,14 @@
   .teil, .breit { flex: 1; margin: 0 2px; }
   .kurz { width: 55px; margin: 0 4px; }
   .voll { display: flex; width: 100%; margin: 4px 0; justify-content: center; }
+  .layout-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0 12px; }
+  .layout-grid button { min-height: 44px; padding: 8px 6px; border: 2px solid transparent; border-radius: 8px; background: #777; color: #eeeeee; }
+  .layout-grid button.active { border-color: #d4af37; color: #d4af37; }
+  .reiter:hover, .voll:hover, .layout-grid button:hover { background: #898989; }
+  #fuss button { min-height: 38px; border: 2px solid transparent; border-radius: 8px; background: #777; color: #eeeeee; }
+  #fuss button:hover { background: #898989; }
+  .schritt { min-width: 34px; min-height: 32px; border: 1px solid #555; border-radius: 6px; background: #777; color: #eeeeee; }
+  input:not([type="checkbox"]):not([type="range"]), select { min-height: 32px; padding: 4px 6px; border: 1px solid #555; border-radius: 6px; background: #333; color: #eeeeee; }
   #vorschauContainer { position: relative; overflow: hidden; }
   #vorschau { display: block; width: 100%; }
   #auswahlRahm { display: none; position: absolute; border: 3px solid #d4af37; background: rgba(212, 175, 55, .12); box-sizing: border-box; pointer-events: none; transform-origin: center; box-shadow: 0 0 0 2px rgba(0, 0, 0, .65); }
@@ -67,7 +75,21 @@
 <button class="voll" id="bReset">Bild zurücksetzen</button>
 </div>
 <div id="seite-layout">
-<div class="z"><label>Anordnung:</label><select id="layout"><option value="autoHoehe" selected>Auto – gleiche Höhe</option><option value="autoBreite">Auto – gleiche Breite</option><option value="mosaik">Mosaik – flexible Reihen</option><option value="horizontal">Horizontal – feste Zellen</option><option value="vertical">Vertikal</option><option value="raster">Raster</option><option value="ausgewogen">Auto – ausgewogene Reihen</option><option value="hero">Hero – großes Hauptbild links</option><option value="magazin">Magazin – Hauptbild oben</option><option value="kontakt">Kontaktbogen</option><option value="verstreut">Verstreut</option></select></div>
+<h3>Layout</h3>
+<div id="layoutButtons" class="layout-grid">
+<button type="button" data-layout="autoHoehe" class="active">Auto – gleiche Höhe</button>
+<button type="button" data-layout="autoBreite">Auto – gleiche Breite</button>
+<button type="button" data-layout="mosaik">Mosaik – flexible Reihen</button>
+<button type="button" data-layout="horizontal">Horizontal – feste Zellen</button>
+<button type="button" data-layout="vertical">Vertikal</button>
+<button type="button" data-layout="raster">Raster</button>
+<button type="button" data-layout="ausgewogen">Auto – ausgewogene Reihen</button>
+<button type="button" data-layout="hero">Hero – großes Hauptbild links</button>
+<button type="button" data-layout="magazin">Magazin – Hauptbild oben</button>
+<button type="button" data-layout="kontakt">Kontaktbogen</button>
+<button type="button" data-layout="verstreut">Verstreut</button>
+</div>
+<input type="hidden" id="layout" value="autoHoehe">
 <div class="z"><label>Breite (Pixel):</label><input id="breite" value="3000"></div>
 <div class="z"><label>Höhe (Pixel):</label><input id="hoehe" value="2000"></div>
 <div class="z"><label>Auflösung (dpi):</label><input id="dpi" value="300"></div>

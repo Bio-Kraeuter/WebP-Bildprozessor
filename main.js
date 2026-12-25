@@ -24,6 +24,12 @@ function zahl(id, standard, min, max) {
 function wahl(id) { return Math.max(0, $(id).selectedIndex); }
 function layoutArt() { return $("layout").value; }
 function auswahlWert(id) { return id === "layout" ? layoutArt() : wahl(id); }
+function setzeLayout(wert) {
+  $("layout").value = wert;
+  document.querySelectorAll("#layoutButtons button").forEach((button) => {
+    button.classList.toggle("active", button.dataset.layout === wert);
+  });
+}
 function rgb(id) {
   const t = String($(id).value).replace("#", "").trim();
   const n = /^[0-9a-f]{6}$/i.test(t) ? parseInt(t, 16) : 0xffffff;
@@ -677,7 +683,7 @@ function springe(richtung) {
   for (const id of MERKFELDER) {
     if (id === "schatten") $(id).checked = z.felder[id];
     else if (AUSWAHL.includes(id)) {
-      if (id === "layout") $(id).value = z.felder[id];
+      if (id === "layout") setzeLayout(z.felder[id]);
       else $(id).selectedIndex = z.felder[id];
     }
     else $(id).value = z.felder[id];
@@ -975,6 +981,13 @@ for (const liste of document.querySelectorAll(".vorgabe")) {
   });
   $(feld).addEventListener("input", () => { liste.selectedIndex = 0; });
 }
+document.querySelectorAll("#layoutButtons button").forEach((button) => {
+  button.addEventListener("click", () => {
+    setzeLayout(button.dataset.layout);
+    vorschau();
+  });
+});
+setzeLayout($("layout").value);
 $("menue").addEventListener("change", () => {
   document.body.className = ["klein", "", "gross"][wahl("menue")];
   markiereAuswahl();

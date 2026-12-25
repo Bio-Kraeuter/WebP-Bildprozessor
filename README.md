@@ -10,6 +10,7 @@ Photoshop-UXP-Plugin für Fotocollagen mit Layouts, Hintergründen, Rahmen, Text
 - Photoshop-Synchronisation: Ebenenauswahl in beide Richtungen und Verschieben von Ebenen übernehmen
 - Individuelle Bildrahmengröße, Drehung, Position und Ebenenreihenfolge
 - Layouts: Auto gleiche Höhe/Breite, Mosaik flexible Reihen, horizontale und vertikale feste Zellen, Raster, ausgewogene Reihen, Hero links, Magazin oben, Kontaktbogen und Verstreut
+- Layout-Menü als zweispaltiges Button-Raster im Design der Screenshot-Vorlage
 - Automatische Erkennung von Quer- und Hochformat sowie seitenverhältnisabhängige Rasterspalten (`0 = automatisch`)
 - Einfarbiger, gestreifter, karierter oder bildbasierter Hintergrund
 - Bildrahmen und Polaroid-Stil mit Rahmenfarbe und Schlagschatten
@@ -18,7 +19,7 @@ Photoshop-UXP-Plugin für Fotocollagen mit Layouts, Hintergründen, Rahmen, Text
 - Bearbeitbare Photoshop-Vorschau als Dokument mit einzelnen Fotoebenen
 - Export als JPEG, PNG, TIFF, WebP und PSD
 
-Erstellte und exportierte Dokumente sind auf maximal 40 Megapixel begrenzt. Die Vorschau wird auf höchstens 900 Pixel in der längsten Seite skaliert. Das Bedienfeld hat eine bevorzugte Breite von 550 Pixel.
+Erstellte und exportierte Dokumente sind auf maximal 40 Megapixel begrenzt. Die Vorschau wird auf höchstens 900 Pixel in der längsten Seite skaliert. Das Bedienfeld hat eine bevorzugte Breite von 640 Pixel.
 
 Die Photoshop-Synchronisation überträgt die Ebenenauswahl in beide Richtungen und Verschiebeänderungen in das Plugin. Direkte Drehungen oder Skalierungen in Photoshop werden derzeit nicht zurückgeschrieben; dafür stehen die Bedienelemente im Panel zur Verfügung.
 

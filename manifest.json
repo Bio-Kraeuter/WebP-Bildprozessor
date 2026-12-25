@@ -19,15 +19,15 @@
         "default": "Collage Studio"
       },
       "minimumSize": {
-        "width": 550,
+        "width": 640,
         "height": 600
       },
       "preferredDockedSize": {
-        "width": 550,
+        "width": 640,
         "height": 900
       },
       "preferredFloatingSize": {
-        "width": 550,
+        "width": 640,
         "height": 1000
       }
     }

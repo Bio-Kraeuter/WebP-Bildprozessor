@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 const fotos = [];
 let hgBild = null;
 let seed = 1;
+let aktivesLayout = "autoHoehe";
 let aktiv = false;
 let nochmal = false;
 let ansicht = null; // Layout der letzten Vorschau
@@ -22,11 +23,11 @@ function zahl(id, standard, min, max) {
   return Math.max(min, Math.min(max, isNaN(n) ? standard : n));
 }
 function wahl(id) { return Math.max(0, $(id).selectedIndex); }
-function layoutArt() { return $("layout").value; }
-function layoutWert(button) { return button.getAttribute("data-layout"); }
+function layoutArt() { return aktivesLayout; }
+function layoutWert(button) { return button.getAttribute("value"); }
 function auswahlWert(id) { return id === "layout" ? layoutArt() : wahl(id); }
 function setzeLayout(wert) {
-  $("layout").value = wert;
+  aktivesLayout = wert;
   document.querySelectorAll("#layoutButtons button").forEach((button) => {
     const aktiv = layoutWert(button) === wert;
     if (aktiv) button.classList.add("active");
@@ -991,7 +992,7 @@ document.querySelectorAll("#layoutButtons button").forEach((button) => {
     vorschau();
   });
 });
-setzeLayout($("layout").value);
+setzeLayout(aktivesLayout);
 $("menue").addEventListener("change", () => {
   document.body.className = ["klein", "", "gross"][wahl("menue")];
   markiereAuswahl();

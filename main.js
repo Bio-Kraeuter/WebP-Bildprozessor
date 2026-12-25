@@ -918,7 +918,10 @@ klick("bHgWeg", () => {
 });
 
 // Einstellungen übernehmen, sobald sie geändert werden
-for (const id of MERKFELDER) $(id).addEventListener("change", vorschau);
+for (const id of MERKFELDER) {
+  const element = $(id);
+  if (element) element.addEventListener("change", vorschau);
+}
 klick("bMischen", () => { seed++; vorschau(); });
 klick("bVorschau", vorschau);
 klick("bZurueck", () => springe(-1));

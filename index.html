@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100vh; background: #1b1b1b; color: #eeeeee; font-size: 14px; }
+  #kopf { padding: 10px 14px; color: #d4af6a; font-size: 18px; font-weight: bold; border-bottom: 1px solid #4a3f2a; }
+  #leiste, .r { display: flex; align-items: center; }
+  #leiste { padding: 4px 8px; }
+  .reiter { flex: 1; min-height: 38px; margin: 2px; border: 2px solid transparent; border-radius: 8px; background: #777; color: #eeeeee; }
+  .reiter.aktiv { border-color: #d4af37; color: #d4af37; }
+  #inhalt { flex: 1; min-height: 0; overflow-y: scroll; padding: 8px 14px 30px; }
+  #fuss { padding: 6px 12px; border-top: 1px solid #4a3f2a; text-align: center; }
+  h3 { margin: 14px 0 6px; font-size: 1.2em; }
+  .z { display: flex; align-items: center; margin: 5px 0; }
+  .z label { width: 190px; }
+  .r { margin: 4px 0; }
+  .teil, .breit { flex: 1; margin: 0 2px; }
+  .kurz { width: 55px; margin: 0 4px; }
+  .voll { display: flex; width: 100%; margin: 4px 0; justify-content: center; }
+  #layoutButtons { margin: 8px 0 12px; }
+  .layout-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .layout-row button { flex: 1; min-height: 44px; padding: 8px 6px; border: 2px solid transparent; border-radius: 8px; background: #777; color: #eeeeee; }
+  .layout-row button.active { border-color: #d4af37; background: #d4af37; color: #1b1b1b; box-shadow: 0 0 0 2px #d4af37; }
+  .reiter:hover, .voll:hover, .layout-row button:not(.active):hover { background: #898989; }
+  #fuss button { min-height: 38px; border: 2px solid transparent; border-radius: 8px; background: #777; color: #eeeeee; }
+  #fuss button:hover { background: #898989; }
+  .schritt { min-width: 34px; min-height: 32px; border: 1px solid #555; border-radius: 6px; background: #777; color: #eeeeee; }
+  input:not([type="checkbox"]):not([type="range"]), select { min-height: 32px; padding: 4px 6px; border: 1px solid #555; border-radius: 6px; background: #333; color: #eeeeee; }
+  #vorschauContainer { position: relative; overflow: hidden; }
+  #vorschau { display: block; width: 100%; }
+  #auswahlRahm { display: none; position: absolute; border: 3px solid #d4af37; background: rgba(212, 175, 55, .12); box-sizing: border-box; pointer-events: none; transform-origin: center; box-shadow: 0 0 0 2px rgba(0, 0, 0, .65); }
+  #auswahlRahm::after { content: attr(data-num); position: absolute; top: 3px; left: 3px; padding: 2px 6px; background: #d4af37; color: #1b1b1b; font-weight: 700; }
+  #hilfe, #info { display: none; border: 1px solid #d4af37; padding: 8px; margin-bottom: 8px; }
+  .klein, .klein input, .klein select, .klein button { font-size: 12px; }
+  .gross, .gross input, .gross select, .gross button { font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="kopf">Collage Studio</div>
+<div id="leiste"><button class="reiter" id="reiter-bilder">Bilder</button><button class="reiter" id="reiter-layout">Layout</button><button class="reiter" id="reiter-design">Design</button><button class="reiter" id="reiter-text">Text</button><button class="reiter" id="reiter-export">Export</button></div>
+<div id="inhalt">
+<div id="hilfe">1. Bilder auswählen.<br>2. Unter Layout, Design und Text gestalten.<br>3. Bilder in der Vorschau verschieben oder drehen.<br>4. „Vorschau in Photoshop bearbeiten“ öffnet ein bearbeitbares Dokument mit Fotoebenen, „Collage exportieren“ speichert sie.</div>
+<div id="info">Collage Studio, Version 2.0.2. Fotocollagen mit Layouts, Hintergrund, Rahmen, Text und Export.</div>
+<div id="starthg">
+<button class="voll" id="bHg">Hintergrundbild einfügen</button>
+<button class="voll" id="bHgWeg">Hintergrundbild entfernen</button>
+<div id="hgName">kein Bild</div>
+<div class="z"><label>Deckkraft Bild (%):</label><input id="hgDeck" value="100"></div>
+</div>
+<div id="vorschauContainer"><img id="vorschau"><div id="auswahlRahm"></div></div>
+<div>Bild drehen (ausgewähltes Bild): <span id="grad">0</span>°</div>
+<input type="range" id="regler" class="voll" min="-180" max="180" value="0">
+<button class="voll" id="bVorschau">Vorschau aktualisieren</button>
+<div id="status"></div>
+<div id="seite-bilder">
+<button class="voll" id="bNeu">Bilder auswählen</button>
+<div>Bild in der Vorschau anklicken zum Auswählen; ziehen zum Verschieben, mit Umschalttaste zum Drehen.</div>
+<button class="voll" id="bPlus">Weitere Bilder hinzufügen</button>
+<div class="r"><button id="bMinusNr">−</button><input id="nummer" class="kurz"><button id="bPlusNr">+</button><button class="teil" id="bHoch">↑</button><button class="teil" id="bRunter">↓</button><button class="teil" id="bWeg">Entfernen</button></div>
+<select id="foto" class="voll"></select>
+<button class="voll" id="bTausch">Ausgewähltes Bild austauschen</button>
+<h3>Individuelle Bildrahmengröße</h3>
+<div>Maße beziehen sich auf den Rahmen. Andere Bilder bleiben unverändert; Überlappungen sind möglich.</div>
+<div class="r"><input type="checkbox" id="sperre" checked><span>Seitenverhältnis sperren</span></div>
+<div>Bildbreite (px)</div><div class="r"><button class="schritt" data-feld="bildB" data-schritt="-10">−</button><input class="breit" id="bildB"><button class="schritt" data-feld="bildB" data-schritt="10">+</button></div>
+<div>Bildhöhe (px)</div><div class="r"><button class="schritt" data-feld="bildH" data-schritt="-10">−</button><input class="breit" id="bildH"><button class="schritt" data-feld="bildH" data-schritt="10">+</button></div>
+<button class="voll" id="bGroesseWeg">Größe wie im Layout</button>
+<h3>Drehen und Position</h3>
+<div class="r"><button class="teil" id="bL90">90° links</button><button class="teil" id="bL5">5° links</button><button class="teil" id="bR5">5° rechts</button><button class="teil" id="bR90">90° rechts</button></div>
+<div class="z"><label>Drehen (Grad):</label><input id="dreh" value="0"></div>
+<div class="z"><label>Verschieben rechts (%):</label><input id="dx" value="0"></div>
+<div class="z"><label>Verschieben unten (%):</label><input id="dy" value="0"></div>
+<div class="r"><button class="teil" id="bVorne">In den Vordergrund</button><button class="teil" id="bHinten">Nach ganz hinten</button></div>
+<button class="voll" id="bReset">Bild zurücksetzen</button>
+</div>
+<div id="seite-layout">
+<h3>Layout</h3>
+<div id="layoutButtons">
+<div class="layout-row">
+<button type="button" id="layout-autoHoehe" value="autoHoehe" class="active">Auto – gleiche Höhe</button>
+<button type="button" id="layout-autoBreite" value="autoBreite">Auto – gleiche Breite</button>
+</div>
+<div class="layout-row">
+<button type="button" id="layout-mosaik" value="mosaik">Mosaik – flexible Reihen</button>
+<button type="button" id="layout-horizontal" value="horizontal">Horizontal – feste Zellen</button>
+</div>
+<div class="layout-row">
+<button type="button" id="layout-vertical" value="vertical">Vertikal</button>
+<button type="button" id="layout-raster" value="raster">Raster</button>
+</div>
+<div class="layout-row">
+<button type="button" id="layout-ausgewogen" value="ausgewogen">Auto – ausgewogene Reihen</button>
+<button type="button" id="layout-hero" value="hero">Hero – großes Hauptbild links</button>
+</div>
+<div class="layout-row">
+<button type="button" id="layout-magazin" value="magazin">Magazin – Hauptbild oben</button>
+<button type="button" id="layout-kontakt" value="kontakt">Kontaktbogen</button>
+</div>
+<div class="layout-row">
+<button type="button" id="layout-verstreut" value="verstreut">Verstreut</button>
+</div>
+</div>
+<div class="z"><label>Breite (Pixel):</label><input id="breite" value="3000"></div>
+<div class="z"><label>Höhe (Pixel):</label><input id="hoehe" value="2000"></div>
+<div class="z"><label>Auflösung (dpi):</label><input id="dpi" value="300"></div>
+<div class="z"><label>Spalten (0 = automatisch):</label><input id="spalten" type="number" min="0" max="20" value="0"></div>
+<div class="z"><label>Abstand (Pixel):</label><input id="abstand" value="40"></div>
+<button class="voll" id="bMischen">Neu mischen</button>
+</div>
+<div id="seite-design">
+<h3>Hintergrund</h3>
+<div class="z"><label>Design:</label><select id="design"><option selected>Einfarbig</option><option>Streifen</option><option>Karo</option><option>Eigenes Bild</option></select></div>
+<div class="z"><label>Farbe 1:</label><select id="farbe1Vorgabe" data-feld="farbe1" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="farbe1" value="#F4F1EA"></div>
+<div class="z"><label>Farbe 2:</label><select id="farbe2Vorgabe" data-feld="farbe2" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="farbe2" value="#8FA9C4"></div>
+<div class="z"><label>Hintergrundrahmen (px):</label><input id="hgRand" value="0"></div>
+<div class="z"><label>Farbe Hintergrundrahmen:</label><select id="hgRandfarbeVorgabe" data-feld="hgRandfarbe" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="hgRandfarbe" value="#D4AF37"></div>
+<h3>Bildrahmen</h3>
+<div class="z"><label>Stil:</label><select id="stil"><option>Ohne</option><option selected>Einfach</option><option>Polaroid</option></select></div>
+<div class="z"><label>Breite (Pixel):</label><input id="rand" value="25"></div>
+<div class="z"><label>Rahmenfarbe:</label><select id="rahmenfarbeVorgabe" data-feld="rahmenfarbe" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="rahmenfarbe" value="#FFFFFF"></div>
+<div class="z"><label>Schlagschatten:</label><input type="checkbox" id="schatten" checked></div>
+</div>
+<div id="seite-text">
+<div class="z"><label>Text:</label><input id="text" value=""></div>
+<div class="z"><label>Schriftgröße (px):</label><input id="textGroesse" value="120"></div>
+<div class="z"><label>Textfarbe:</label><select id="textfarbeVorgabe" data-feld="textfarbe" class="vorgabe"></select></div>
+<div class="z"><label>Hex-Code:</label><input id="textfarbe" value="#000000"></div>
+<div class="z"><label>Position waagerecht (%):</label><input id="textX" value="50"></div>
+<div class="z"><label>Position senkrecht (%):</label><input id="textY" value="92"></div>
+</div>
+<div id="seite-export">
+<div class="z"><label>Format:</label><select id="format"><option selected>JPEG</option><option>PNG</option><option>TIFF</option><option>WebP</option><option>PSD</option></select></div>
+<div class="z"><label>Qualität (1-100):</label><input id="qualitaet" value="90"></div>
+<div>Qualität gilt für JPEG und WebP. Zum Speichern unten auf „Collage exportieren“ klicken.</div>
+<div class="z"><label>Menügröße:</label><select id="menue"><option>Klein</option><option selected>Normal</option><option>Groß</option></select></div>
+</div>
+</div>
+<div id="fuss">
+<div class="r"><button class="teil" id="bZurueck">Rückgängig</button><button class="teil" id="bWieder">Wiederholen</button></div>
+<button class="voll" id="bErstellen">Vorschau in Photoshop bearbeiten</button>
+<button class="voll" id="bExport">Collage exportieren</button>
+<div class="r"><button class="teil" id="b-hilfe">Kurzanleitung</button><button class="teil" id="b-info">Info</button></div>
+</div>
+<script src="main.js"></script>
+</body>
+</html>
